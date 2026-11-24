@@ -515,7 +515,7 @@ class _Figure extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       children: [
         // Only the big figure animates, and only when it changes ("Faltan 9
-        // paradas" -> "Faltan 8 paradas"): the new one rises with a fade. The
+        // paradas" -> "Faltan 8 paradas"): the new one slides up into place. The
         // old one leaves at once: fading out under the new one, two numbers
         // were read on top of each other (and a distance changes often).
         Flexible(
@@ -530,17 +530,16 @@ class _Figure extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   children: [if (current != null) current],
                 ),
+            // Solid from its first frame (it only slides up a little): fading
+            // in, a figure that changes often would always look dim.
             transitionBuilder:
                 (child, a) => ClipRect(
-                  child: FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, 0.4),
-                        end: Offset.zero,
-                      ).animate(a),
-                      child: child,
-                    ),
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, 0.25),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: child,
                   ),
                 ),
             child: number,

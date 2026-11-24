@@ -699,12 +699,19 @@ class _Plane {
   }
 
   /// The route of a trace: which tracks it goes through, from where to where.
+  /// The tracks walked backward (a reply, the state going up), built once:
+  /// each route is one list, always the same one (they are told apart by
+  /// identity).
+  late final List<Offset> _statusBack = status.reversed.toList();
+  late final Map<(Piece, Piece), List<Offset>> _back = {
+    for (final e in tracks.entries)
+      (e.key.$2, e.key.$1): e.value.reversed.toList(),
+  };
+
   List<Offset>? route(Trace t) {
     if (t.from == Piece.interfaceValue) return actions;
-    if (t.toward == Piece.interfaceValue) return status.reversed.toList();
-    final forward = tracks[(t.from, t.toward)];
-    if (forward != null) return forward;
-    return tracks[(t.toward, t.from)]?.reversed.toList();
+    if (t.toward == Piece.interfaceValue) return _statusBack;
+    return tracks[(t.from, t.toward)] ?? _back[(t.from, t.toward)];
   }
 }
 
@@ -829,12 +836,59 @@ class _Pulse {
 }
 
 /// The last thing that went through a piece.
+/// The board's budget. However fast the app talks (the demo runs at ×30 and
+/// ×60), the board does a bounded amount of work: the calls it does not show
+/// are still counted, and the last one always ends up on screen.
+abstract final class _Budget {
+  /// A track carries at most one pulse every this often…
+  static const pulseEvery = 0.3;
+
+  /// …and there are at most this many pulses at once.
+  static const pulses = 14;
+
+  /// A chip changes its text, and the console its lines, at most this often
+  /// (a new text has to be measured; the console rebuilds its widgets).
+  static const textEvery = 0.25;
+
+  /// With no pulse traveling, only lights fading out: the board repaints
+  /// this often (a fade does not need every frame).
+  static const fadeEvery = 1 / 20;
+}
+
+/// The last thing that went through a piece. What is shown ([call],
+/// [result], [color], [count]) changes at most every [_Budget.textEvery];
+/// [moment] (its activity light) is always up to date.
 class _Reading {
   String call = '';
   String? result;
   Color color = _textSoft;
   double moment = -10;
   int count = 0;
+
+  (String, String?, Color)? _waiting;
+  int _total = 0;
+  double _shownAt = -10;
+
+  void put(String call, String? result, Color color, double now) {
+    moment = now;
+    _total++;
+    _waiting = (call, result, color);
+    show(now);
+  }
+
+  /// Shows what is waiting, if it is time. True if the text changed.
+  bool show(double now) {
+    final w = _waiting;
+    if (w == null || now - _shownAt < _Budget.textEvery) return false;
+    call = w.$1;
+    result = w.$2;
+    color = w.$3;
+    count = _total;
+    _waiting = null;
+    _shownAt = now;
+    BoardLoad.chipTexts++;
+    return true;
+  }
 }
 
 /// A line of the console.
@@ -844,6 +898,31 @@ class _Line {
   final Color color;
   int repeats = 1;
   _Line(this.moment, this.trace, this.color);
+}
+
+/// What the live part of the board has done, counted (for tests): its cost
+/// must not grow with how fast the app talks.
+@visibleForTesting
+class BoardLoad {
+  /// Times the console's lines were handed to its widgets (each one rebuilds
+  /// and lays out its text).
+  static int consoleUpdates = 0;
+
+  /// Pulses started, and the most there were at once.
+  static int pulses = 0;
+  static int maxPulses = 0;
+
+  /// The most tracks kept as "lit" at once (the painter walks them all).
+  static int maxLit = 0;
+
+  /// Times the board was asked to repaint.
+  static int repaints = 0;
+
+  /// Different texts shown in the chips (each one is measured once).
+  static int chipTexts = 0;
+
+  static void reset() =>
+      consoleUpdates = pulses = maxPulses = maxLit = repaints = chipTexts = 0;
 }
 
 class _Live extends ChangeNotifier {
@@ -864,6 +943,22 @@ class _Live extends ChangeNotifier {
   final ValueNotifier<List<_Line>> console = ValueNotifier(const []);
   double now = 0;
 
+  /// The console's lines as they stand (newest first); [console] gets a
+  /// copy at most every [_Budget.textEvery].
+  final List<_Line> _lines = [];
+  bool _linesChanged = false;
+  double _consoleAt = -10;
+
+  /// When each track last started a pulse.
+  final Map<List<Offset>, double> _pulseAt = Map.identity();
+
+  /// Whether the last tick had something to show (one more repaint after it
+  /// ends leaves the board clean).
+  bool _wasBusy = true;
+  double _paintedAt = -10;
+
+  Iterable<_Reading> get _allReadings => [...readings.values, action, status];
+
   void tick(double t) {
     now = t;
     pulses.removeWhere((p) => t - p.start > p.duration + 0.4);
@@ -876,53 +971,74 @@ class _Live extends ChangeNotifier {
       }
     }
     pins.removeWhere((_, v) => t - v.$1 > 1);
-    notifyListeners();
+    lit.removeWhere((_, v) => t - v.$1 > 1.2);
+    _pulseAt.removeWhere((_, v) => t - v > 2);
+    BoardLoad.maxLit = math.max(BoardLoad.maxLit, lit.length);
+
+    // What was waiting for its turn to be shown.
+    var busy = pulses.isNotEmpty || pins.isNotEmpty || lit.isNotEmpty;
+    for (final r in _allReadings) {
+      if (r.show(t)) busy = true;
+      if (t - r.moment < 0.9) busy = true;
+    }
+    if (_linesChanged && t - _consoleAt >= _Budget.textEvery) {
+      _linesChanged = false;
+      _consoleAt = t;
+      BoardLoad.consoleUpdates++;
+      console.value = List.of(_lines);
+    }
+    // With nothing moving, the board is not repainted; with only lights
+    // fading, less often.
+    final moving = pulses.any((p) => t - p.start <= p.duration);
+    final due = moving || !busy || t - _paintedAt >= _Budget.fadeEvery;
+    if ((busy || _wasBusy) && due) {
+      _paintedAt = t;
+      BoardLoad.repaints++;
+      notifyListeners();
+    }
+    _wasBusy = busy;
   }
 
   void call(Trace t, _Plane? plane) {
     final color = _colorOf(t);
     final route = plane?.route(t);
-    if (route != null && pulses.length < 70) {
-      // Many readings in a row on the same track: one pulse every so often
-      // is enough to see it alive (not a continuous train).
-      final last = lit[route];
-      if (last == null || now - last.$1 > 0.09) {
+    if (route != null) {
+      // Many calls in a row on the same track: one pulse every so often is
+      // enough to see it alive (not a continuous train).
+      if (pulses.length < _Budget.pulses &&
+          now - (_pulseAt[route] ?? -10) >= _Budget.pulseEvery) {
+        _pulseAt[route] = now;
         pulses.add(_Pulse(route, color, now, plane!.pins));
+        BoardLoad.pulses++;
+        BoardLoad.maxPulses = math.max(BoardLoad.maxPulses, pulses.length);
       }
       lit[route] = (now, color);
     }
     // What each end received (or returned). What crosses the contract
     // (actions and state) goes into the interface's reading.
-    for (final p in [t.from, t.toward]) {
-      readings[p]!
-        ..call = t.call
-        ..result = t.result
-        ..color = color
-        ..moment = now
-        ..count += 1;
-    }
+    readings[t.from]!.put(t.call, t.result, color, now);
+    readings[t.toward]!.put(t.call, t.result, color, now);
     if (t.from == Piece.interfaceValue || t.toward == Piece.interfaceValue) {
-      (t.from == Piece.interfaceValue ? action : status)
-        ..call = t.call
-        ..result = t.result
-        ..color = color
-        ..moment = now
-        ..count += 1;
+      (t.from == Piece.interfaceValue ? action : status).put(
+        t.call,
+        t.result,
+        color,
+        now,
+      );
     }
-    final lines = console.value;
-    final last = lines.isEmpty ? null : lines.first;
+    // The console: the same call again only counts up its line.
+    final last = _lines.isEmpty ? null : _lines.first;
+    final line = _Line(t.moment, t, color);
     if (last != null &&
         last.trace.from == t.from &&
         last.trace.toward == t.toward &&
         _withoutArgs(last.trace.call) == _withoutArgs(t.call)) {
-      last.repeats++;
-      console.value = [
-        _Line(t.moment, t, color)..repeats = last.repeats,
-        ...lines.skip(1),
-      ];
+      _lines[0] = line..repeats = last.repeats + 1;
     } else {
-      console.value = [_Line(t.moment, t, color), ...lines.take(39)];
+      _lines.insert(0, line);
+      if (_lines.length > 40) _lines.removeLast();
     }
+    _linesChanged = true;
   }
 
   static String _withoutArgs(String s) {
