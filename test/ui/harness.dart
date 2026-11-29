@@ -78,21 +78,35 @@ Future<void> loadSources() async {
   _sourcesLoaded = true;
   // The fonts ship with the Flutter SDK running the tests: next to the
   // flutter_tester binary (bin/cache/artifacts/engine/<platform>/), or under
-  // FLUTTER_ROOT. The sibling SDK checkout is the old fallback.
+  // FLUTTER_ROOT. The sibling SDK checkout is the old fallback. File names
+  // are matched ignoring case: the SDK ships `Roboto-Regular.ttf`, and
+  // Linux file systems are case-sensitive.
   final artifacts = File(Platform.resolvedExecutable).parent.parent.parent;
-  final base = [
-    '${artifacts.path}/material_fonts',
-    if (Platform.environment['FLUTTER_ROOT'] case final root?)
-      '$root/bin/cache/artifacts/material_fonts',
-    '../bondi-uy-flutter/flutter/bin/cache/artifacts/material_fonts',
-  ].firstWhere(
-    (d) => File('$d/roboto-regular.ttf').existsSync(),
-    orElse:
-        () =>
-            throw StateError(
-              'Material fonts not found (looked next to ${Platform.resolvedExecutable})',
-            ),
-  );
+  final dir = [
+        '${artifacts.path}/material_fonts',
+        if (Platform.environment['FLUTTER_ROOT'] case final root?)
+          '$root/bin/cache/artifacts/material_fonts',
+        '../bondi-uy-flutter/flutter/bin/cache/artifacts/material_fonts',
+      ]
+      .map(Directory.new)
+      .firstWhere(
+        (d) => d.existsSync(),
+        orElse:
+            () =>
+                throw StateError(
+                  'Material fonts not found (looked next to ${Platform.resolvedExecutable})',
+                ),
+      );
+  final files = {
+    for (final f in dir.listSync().whereType<File>())
+      f.uri.pathSegments.last.toLowerCase(): f,
+  };
+  ByteData font(String name) {
+    final file = files[name];
+    if (file == null) throw StateError('Font $name not found in ${dir.path}');
+    return ByteData.sublistView(file.readAsBytesSync());
+  }
+
   final roboto = FontLoader('Roboto');
   for (final f in [
     'roboto-regular.ttf',
@@ -100,22 +114,12 @@ Future<void> loadSources() async {
     'roboto-bold.ttf',
     'roboto-black.ttf',
   ]) {
-    final file = File('$base/$f');
-    if (file.existsSync()) {
-      roboto.addFont(
-        Future.value(ByteData.sublistView(file.readAsBytesSync())),
-      );
-    }
+    roboto.addFont(Future.value(font(f)));
   }
   await roboto.load();
   final icons = FontLoader('MaterialIcons');
-  final fileIcons = File('$base/materialicons-regular.otf');
-  if (fileIcons.existsSync()) {
-    icons.addFont(
-      Future.value(ByteData.sublistView(fileIcons.readAsBytesSync())),
-    );
-    await icons.load();
-  }
+  icons.addFont(Future.value(font('materialicons-regular.otf')));
+  await icons.load();
 }
 
 class Harness {
