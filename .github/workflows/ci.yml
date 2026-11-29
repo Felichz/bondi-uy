@@ -20,7 +20,9 @@ jobs:
           cache: true
 
       # The UI tests load the Roboto and Material Icons fonts from the SDK cache.
-      - run: flutter precache --universal --no-android --no-ios
+      - run: |
+          flutter precache --force --universal --no-android --no-ios
+          ls "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts"
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
