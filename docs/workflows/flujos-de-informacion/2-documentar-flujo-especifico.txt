@@ -1,8 +1,0 @@
-Using @map_drawing_functions.md with this information, I want you to create a new file that is like a map of the information flow, detailed step by step, if the user performs the following actions (relative to the clear map)
-
-1. The user enters the trip options phase and sees the preview of the first trip option (with ETA)
-2. The user switches to the second option (this one has no ETA)
-3. The user switches to the third option (this one only has an ETA)
-4. The user selects this third option shown
-
-Add a section explaining in natural language what happens on the map in each step

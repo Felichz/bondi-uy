@@ -1,5 +1,0 @@
-Before fixing this by touching code, I want us to think about the information flows first. You've already seen that I have documentation of the flows, and I attached it.
-
-I want you to design the correct flow, and then I want you to make a plan to move from the current flow to the new designed flow. Only then, with the plan clear from the flow perspective, does it make sense to touch the code. You can see that the list of all the functions, indicating which functions they call, is documented, so you should have a holistic view. For example, if you decide to delete a function or modify it, you should already understand the points this would affect. I want you to be very aware of these things, so first I want you to focus on solving the problem from the flow perspective. I don't even think it's necessary to read more code.
-
-I want you to base yourself on @flujo_informacion_mapa.md. Note that you must redesign the flow at the technical level, but the part that describes the flow in natural language is what the user sees, and that must stay intact. Do you understand? It means the new flow you design must keep equivalent behavior in the eyes of the user.

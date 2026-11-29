@@ -62,3 +62,12 @@ config/dev.json
 
 # Wrangler local state
 .wrangler/
+
+# Working files that stay on this machine
+CLAUDE.md
+docs/BUGS_Y_MEJORAS.md
+docs/ful-mapeo/
+docs/sonar/
+docs/workflows/
+docs/flujos/flujo-principal/3b-flujo-de-informacion-old.md
+docs/montevideo-api/
