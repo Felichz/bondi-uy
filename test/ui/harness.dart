@@ -76,11 +76,23 @@ bool _sourcesLoaded = false;
 Future<void> loadSources() async {
   if (_sourcesLoaded) return;
   _sourcesLoaded = true;
-  // The fonts ship with the Flutter SDK running the tests (`flutter test`
-  // sets FLUTTER_ROOT); the sibling SDK checkout is the old fallback.
-  final root =
-      Platform.environment['FLUTTER_ROOT'] ?? '../bondi-uy-flutter/flutter';
-  final base = '$root/bin/cache/artifacts/material_fonts';
+  // The fonts ship with the Flutter SDK running the tests: next to the
+  // flutter_tester binary (bin/cache/artifacts/engine/<platform>/), or under
+  // FLUTTER_ROOT. The sibling SDK checkout is the old fallback.
+  final artifacts = File(Platform.resolvedExecutable).parent.parent.parent;
+  final base = [
+    '${artifacts.path}/material_fonts',
+    if (Platform.environment['FLUTTER_ROOT'] case final root?)
+      '$root/bin/cache/artifacts/material_fonts',
+    '../bondi-uy-flutter/flutter/bin/cache/artifacts/material_fonts',
+  ].firstWhere(
+    (d) => File('$d/roboto-regular.ttf').existsSync(),
+    orElse:
+        () =>
+            throw StateError(
+              'Material fonts not found (looked next to ${Platform.resolvedExecutable})',
+            ),
+  );
   final roboto = FontLoader('Roboto');
   for (final f in [
     'roboto-regular.ttf',
