@@ -76,7 +76,11 @@ bool _sourcesLoaded = false;
 Future<void> loadSources() async {
   if (_sourcesLoaded) return;
   _sourcesLoaded = true;
-  const base = '../bondi-uy-flutter/flutter/bin/cache/artifacts/material_fonts';
+  // The fonts ship with the Flutter SDK running the tests (`flutter test`
+  // sets FLUTTER_ROOT); the sibling SDK checkout is the old fallback.
+  final root =
+      Platform.environment['FLUTTER_ROOT'] ?? '../bondi-uy-flutter/flutter';
+  final base = '$root/bin/cache/artifacts/material_fonts';
   final roboto = FontLoader('Roboto');
   for (final f in [
     'roboto-regular.ttf',

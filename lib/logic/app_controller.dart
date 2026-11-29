@@ -406,8 +406,9 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     final stops = <String>{};
     for (final o in phase.options) {
       final b = o.firstBus;
-      if (b != null && stops.length < config.maxStopsEta)
+      if (b != null && stops.length < config.maxStopsEta) {
         stops.add(b.boarding.id);
+      }
     }
     final results = <String, List<StopArrival>>{};
     await Future.wait([
@@ -608,8 +609,9 @@ class AppController extends StateNotifier<AppState> implements AppActions {
   @override
   void confirmCurrentStep() {
     final f = state.phase;
-    if (f is! TripPhase || f.status != TripStatus.inProgress || _nav == null)
+    if (f is! TripPhase || f.status != TripStatus.inProgress || _nav == null) {
       return;
+    }
     final r = _nav!.confirmStep();
     var fresh = f.copyWith(
       currentStep: r.step,

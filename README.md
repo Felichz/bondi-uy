@@ -1,5 +1,7 @@
 # BondiUY
 
+[![CI](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml/badge.svg)](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml)
+
 A Flutter app (Android and web) for bus trips across Montevideo, designed "grandma first": it recommends one option,
 shows the trip on a map (light or dark), and advances through the steps on its own using the GPS: walk, wait for the
 live bus, ride, walk, arrive.
