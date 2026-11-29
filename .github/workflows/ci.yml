@@ -19,6 +19,8 @@ jobs:
           flutter-version: 3.29.3
           cache: true
 
+      # The UI tests load the Roboto and Material Icons fonts from the SDK cache.
+      - run: flutter precache --universal --no-android --no-ios
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
