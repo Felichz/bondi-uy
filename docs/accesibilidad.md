@@ -23,7 +23,7 @@ En Ajustes, la sección **Accesibilidad** está antes de los estilos, para que n
 
 | Ajuste | Qué hace | Por qué la app lo tiene si el teléfono ya lo tiene |
 |---|---|---|
-| Tamaño del texto: como el teléfono / grande (×1,15) / más grande (×1,3) | Multiplica el tamaño del teléfono, con un tope de 200 % de cada tamaño (`BoostedTextScaler`) | Mucha gente no sabe dónde está el ajuste del teléfono, o no lo quiere grande en todas las apps |
+| Tamaño del texto: como el teléfono / grande (×1,15) / más grande (×1,3) | Multiplica el tamaño del teléfono, con un tope de 200 % de cada tamaño (`BoostedTextScaler`). En la demo de escritorio arranca en "Grande": el teléfono se dibuja achicado para entrar en la ventana y la letra quedaba chica (`DesktopFrame`) | Mucha gente no sabe dónde está el ajuste del teléfono, o no lo quiere grande en todas las apps |
 | Texto en negrita | `boldText` en toda la app | Al sol, con el teléfono en la mano |
 | Contraste alto | Cada tinta a 7:1 (WCAG AAA) en lugar de 4,5:1, y sobre los rellenos de color, la tinta que más contrasta (`highContrastInk` en `app_theme.dart`) | El ajuste del teléfono solo llega a Flutter en iOS 13+ y Android 14+; también se respeta cuando llega |
 | Reducir movimiento | El mapa salta en vez de deslizarse; no laten los marcadores ni el paso activo | Igual que "quitar animaciones" del teléfono, pero solo en esta app |

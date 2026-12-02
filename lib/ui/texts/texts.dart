@@ -246,6 +246,10 @@ abstract class Texts {
   String get webCode;
   String get webThemeToLight;
   String get webThemeToDark;
+  String get webPlayDay;
+  String get webPauseDay;
+  String get webRealTime;
+  String webSkyAt(String time);
   String get coreTitle;
   String get coreLayerUi;
   String get coreLayerLogic;
@@ -502,8 +506,8 @@ class SpanishTexts extends Texts {
       'Mantené apretado un estilo para ver cómo queda la app; al soltar, vuelve.';
   @override
   String skinName(String id) => switch (id) {
-    'rambla' => 'Rambla',
-    'rambla-dark' => 'Rambla de noche',
+    'rambla' => 'Esencial',
+    'rambla-dark' => 'Esencial de noche',
     'boleto' => 'Boleto',
     'boleto-dark' => 'Boleto de noche',
     'cielo' => 'Cielo',
@@ -511,7 +515,7 @@ class SpanishTexts extends Texts {
     'atardecer-dark' => 'Crepúsculo',
     'bruma' => 'Bruma',
     'bruma-dark' => 'Madrugada',
-    'pocitos' => 'Pocitos',
+    'pocitos' => 'Verano',
     'pocitos-dark' => 'Noche',
     'jacaranda' => 'Jacarandá',
     'jacaranda-dark' => 'Jacarandá de noche',
@@ -527,14 +531,14 @@ class SpanishTexts extends Texts {
     'boleto' => 'Papel y tinta, como el boleto de antes',
     'boleto-dark' => 'El boleto bajo un farol',
     'cielo' => 'Cambia con la hora: niebla, playa, atardecer, noche',
-    'atardecer' => 'La Rambla cuando cae el sol',
+    'atardecer' => 'La ciudad cuando cae el sol',
     'atardecer-dark' => 'Lo último de luz, ya sin sol',
-    'bruma' => 'Niebla de mañana sobre la bahía',
-    'bruma-dark' => 'La bahía antes de que amanezca',
+    'bruma' => 'Niebla de mañana sobre la ciudad',
+    'bruma-dark' => 'La ciudad antes de que amanezca',
     'pocitos' => 'Mediodía de verano',
     'pocitos-dark' => 'Verano, después de las diez',
-    'jacaranda' => 'Noviembre en Montevideo',
-    'jacaranda-dark' => 'Noviembre, de noche',
+    'jacaranda' => 'Calles en flor, a fines de la primavera',
+    'jacaranda-dark' => 'Calles en flor, de noche',
     'lluvia' => 'Una tarde gris de invierno',
     'lluvia-dark' => 'Lluvia fuerte de noche',
     _ => '',
@@ -761,6 +765,14 @@ class SpanishTexts extends Texts {
   String get webThemeToLight => 'Modo claro';
   @override
   String get webThemeToDark => 'Modo oscuro';
+  @override
+  String get webPlayDay => 'Pasar el día rápido';
+  @override
+  String get webPauseDay => 'Pausar el día';
+  @override
+  String get webRealTime => 'Volver a la hora real';
+  @override
+  String webSkyAt(String time) => 'El cielo de las $time';
   @override
   String get coreTitle => 'Por dentro';
   @override
@@ -1075,16 +1087,16 @@ class EnglishTexts extends Texts {
       'Hold a style down to see the app in it; let go to come back.';
   @override
   String skinName(String id) => switch (id) {
-    'rambla' => 'Rambla',
-    'rambla-dark' => 'Rambla at night',
-    'boleto' => 'Boleto',
-    'boleto-dark' => 'Boleto at night',
+    'rambla' => 'Essential',
+    'rambla-dark' => 'Essential at night',
+    'boleto' => 'Ticket',
+    'boleto-dark' => 'Ticket at night',
     'cielo' => 'Sky',
     'atardecer' => 'Sunset',
     'atardecer-dark' => 'Dusk',
     'bruma' => 'Mist',
     'bruma-dark' => 'Before dawn',
-    'pocitos' => 'Pocitos',
+    'pocitos' => 'Summer',
     'pocitos-dark' => 'Night',
     'jacaranda' => 'Jacaranda',
     'jacaranda-dark' => 'Jacaranda at night',
@@ -1100,14 +1112,14 @@ class EnglishTexts extends Texts {
     'boleto' => 'Paper and ink, like the old bus ticket',
     'boleto-dark' => 'The ticket under a street lamp',
     'cielo' => 'Follows the hour: mist, beach, sunset, night',
-    'atardecer' => 'The Rambla as the sun goes down',
+    'atardecer' => 'The city as the sun goes down',
     'atardecer-dark' => 'The last light, after the sun',
-    'bruma' => 'Morning fog over the bay',
-    'bruma-dark' => 'The bay before sunrise',
+    'bruma' => 'Morning fog over the city',
+    'bruma-dark' => 'The city before sunrise',
     'pocitos' => 'A summer noon',
     'pocitos-dark' => 'Summer, after ten',
-    'jacaranda' => 'November in Montevideo',
-    'jacaranda-dark' => 'November, at night',
+    'jacaranda' => 'Streets in bloom, late in spring',
+    'jacaranda-dark' => 'Streets in bloom, at night',
     'lluvia' => 'A grey winter afternoon',
     'lluvia-dark' => 'Heavy rain at night',
     _ => '',
@@ -1339,6 +1351,14 @@ class EnglishTexts extends Texts {
   String get webThemeToLight => 'Light mode';
   @override
   String get webThemeToDark => 'Dark mode';
+  @override
+  String get webPlayDay => 'Play the day, fast';
+  @override
+  String get webPauseDay => 'Pause the day';
+  @override
+  String get webRealTime => 'Back to the real time';
+  @override
+  String webSkyAt(String time) => 'The sky at $time';
   @override
   String get coreTitle => 'Inside';
   @override

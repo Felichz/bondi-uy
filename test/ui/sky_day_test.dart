@@ -1,0 +1,64 @@
+// The web demo's "play the day": with "Cielo" chosen, a button by the
+// language plays the hours fast, so the page shows the sky going from day
+// to night; with any other style it is not there.
+
+import 'package:bondi_uy/ui/theme/look.dart';
+import 'package:bondi_uy/ui/theme/sky.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+void main() {
+  testWidgets('with Cielo, the page plays the day and comes back', (
+    tester,
+  ) async {
+    final a = await Harness.mount(
+      tester,
+      prefix: 'sky_day',
+      demo: true,
+      frame: false,
+      skin: Skin.cielo,
+      size: const Size(1100, 650),
+    );
+    await a.wait(const Duration(seconds: 1));
+    final start = a.container.read(skyNowProvider);
+    expect(find.byKey(const ValueKey('sky-reset')), findsNothing);
+    await a.capture('start');
+
+    await a.tap('sky-play');
+    // Every light the day goes through, in order.
+    final seen = <(Skin, Brightness)>{start};
+    for (var i = 0; i < 80; i++) {
+      await a.wait(const Duration(milliseconds: 200));
+      seen.add(a.container.read(skyNowProvider));
+    }
+    expect(seen.any((s) => s.$2 == Brightness.dark), isTrue);
+    expect(seen.any((s) => s.$2 == Brightness.light), isTrue);
+    await a.tap('sky-play'); // pause
+    final paused = a.container.read(skyOffsetProvider);
+    await a.wait(const Duration(seconds: 1));
+    expect(a.container.read(skyOffsetProvider), paused);
+    await a.capture('later');
+
+    await a.tap('sky-reset');
+    await a.wait(const Duration(milliseconds: 400));
+    expect(a.container.read(skyOffsetProvider), Duration.zero);
+    expect(a.container.read(skyNowProvider), start);
+    expect(find.byKey(const ValueKey('sky-reset')), findsNothing);
+    await a.close();
+  });
+
+  testWidgets('with another style there is no day to play', (tester) async {
+    final a = await Harness.mount(
+      tester,
+      prefix: 'sky_day_none',
+      demo: true,
+      frame: false,
+      size: const Size(1100, 650),
+    );
+    expect(find.byKey(const ValueKey('sky-play')), findsNothing);
+    expect(find.byKey(const ValueKey('theme-toggle')), findsOneWidget);
+    await a.close();
+  });
+}

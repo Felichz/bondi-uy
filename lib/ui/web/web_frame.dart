@@ -5,14 +5,18 @@
 // `?marco=0`, the app fills the whole screen as always; on an Android phone,
 // with a notice on top to download the app, until it is closed.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../accessibility.dart';
+
 import '../../contract/providers.dart';
 
+import '../formats.dart';
 import '../platform/storage.dart';
 import '../platform/links.dart';
 import '../theme/app_theme.dart';
@@ -89,11 +93,25 @@ class _WebFrameState extends ConsumerState<WebFrame> {
     final header = Theme(
       data: themeBondi(tone.brightness),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _Marker(tone: tone),
-          const Spacer(),
-          _LanguageButton(tone: tone),
-          if (!cielo) ...[const SizedBox(width: 10), _ThemeButton(dark: dark)],
+          const SizedBox(width: 12),
+          // The controls go down a line when they don't fit beside the name
+          // (the day's pill is wider than the light's button).
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                _LanguageButton(tone: tone),
+                if (!cielo) _ThemeButton(dark: dark),
+                // "Cielo" follows the hour: a way to see the day go by.
+                if (cielo) _DayButton(tone: tone),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -110,7 +128,8 @@ class _WebFrameState extends ConsumerState<WebFrame> {
           padding: const EdgeInsets.only(top: 24, bottom: 16),
           viewPadding: const EdgeInsets.only(top: 24, bottom: 16),
         ),
-        child: child,
+        // The app starts with larger text here (accessibility.dart).
+        child: DesktopFrame(child: child),
       ),
     );
     final phone = SizedBox(
@@ -559,6 +578,127 @@ class _ThemeButton extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// With "Cielo", the sky's time and a button that plays the day fast (ten
+/// minutes every tenth of a second: a whole day in about 15 seconds), so the
+/// page shows what the style does without waiting for the evening. Back to
+/// the real time from the same pill.
+class _DayButton extends ConsumerStatefulWidget {
+  final _Tone tone;
+  const _DayButton({required this.tone});
+
+  @override
+  ConsumerState<_DayButton> createState() => _DayButtonState();
+}
+
+class _DayButtonState extends ConsumerState<_DayButton> {
+  Timer? _play;
+
+  void _toggle() {
+    if (_play != null) {
+      setState(() {
+        _play?.cancel();
+        _play = null;
+      });
+      return;
+    }
+    setState(() {
+      _play = Timer.periodic(const Duration(milliseconds: 100), (_) {
+        final offset = ref.read(skyOffsetProvider.notifier);
+        offset.state = Duration(
+          minutes: (offset.state.inMinutes + 10) % (24 * 60),
+        );
+      });
+    });
+  }
+
+  void _reset() {
+    _play?.cancel();
+    setState(() => _play = null);
+    ref.read(skyOffsetProvider.notifier).state = Duration.zero;
+  }
+
+  @override
+  void dispose() {
+    _play?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = widget.tone.dark;
+    final ink = dark ? const Color(0xFFE9EDF3) : const Color(0xFF111318);
+    final rim = dark ? const Color(0xFF2A323D) : const Color(0xFFD5DAE1);
+    final shown = time(ref.watch(skyTimeProvider));
+    final moved = ref.watch(skyOffsetProvider) != Duration.zero;
+    final playing = _play != null;
+    return Material(
+      color: dark ? const Color(0xFF151A21) : Colors.white,
+      shape: StadiumBorder(side: BorderSide(color: rim)),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            label:
+                '${playing ? tx.webPauseDay : tx.webPlayDay}. ${tx.webSkyAt(shown)}',
+            onTap: _toggle,
+            excludeSemantics: true,
+            child: InkWell(
+              key: const ValueKey('sky-play'),
+              onTap: _toggle,
+              child: SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 14, 0),
+                  child: Row(
+                    children: [
+                      Icon(
+                        playing
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 20,
+                        color: widget.tone.accent,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        shown,
+                        key: const ValueKey('sky-time'),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (moved)
+            Semantics(
+              button: true,
+              label: tx.webRealTime,
+              onTap: _reset,
+              excludeSemantics: true,
+              child: InkWell(
+                key: const ValueKey('sky-reset'),
+                onTap: _reset,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(Icons.restore_rounded, size: 20, color: ink),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -386,11 +386,20 @@ final skyTickProvider = StreamProvider.autoDispose<int>(
   (_) => Stream.periodic(const Duration(minutes: 1), (i) => i),
 );
 
-/// The hour's sky and its light ("Cielo").
-final skyNowProvider = Provider<(Skin, Brightness)>((ref) {
+/// How far the web demo's "play the day" button has moved the sky's clock
+/// ahead (zero: the real time).
+final skyOffsetProvider = StateProvider<Duration>((_) => Duration.zero);
+
+/// The time the sky shows: the clock, moved by [skyOffsetProvider].
+final skyTimeProvider = Provider<DateTime>((ref) {
   ref.watch(skyTickProvider);
-  return skyAt(ref.watch(skyClockProvider)());
+  return ref.watch(skyClockProvider)().add(ref.watch(skyOffsetProvider));
 });
+
+/// The hour's sky and its light ("Cielo").
+final skyNowProvider = Provider<(Skin, Brightness)>(
+  (ref) => skyAt(ref.watch(skyTimeProvider)),
+);
 
 /// A style held down in Settings to preview it (with its light, if the
 /// choice has one); null when nothing is held.
@@ -457,11 +466,15 @@ class SkyBand extends StatelessWidget {
   }
 }
 
-/// A bell-shaped fade, as (stop, strength): e^(−4.5·t²), down to nothing
-/// at the rim.
+/// A bell-shaped fade, as (stop, strength): e^(−3·t²), eased to nothing at
+/// the rim by (1 − t²)², so neither the strength nor its slope breaks there
+/// (a cut-off bell still showed the disc's edge).
 final _bell = [
-  for (var i = 0; i <= 10; i++)
-    (i / 10, i == 10 ? 0.0 : math.exp(-4.5 * (i / 10) * (i / 10))),
+  for (var i = 0; i <= 16; i++)
+    (
+      i / 16,
+      math.exp(-3 * (i / 16) * (i / 16)) * math.pow(1 - (i / 16) * (i / 16), 2),
+    ),
 ];
 
 class _BandPainter extends CustomPainter {
@@ -495,23 +508,24 @@ class _BandPainter extends CustomPainter {
         // fades like light does (a bell, not a straight ramp: a ramp leaves
         // the rim of a disc in sight) and spreads along the horizon.
         const glow = Color(0xFFF2A07B);
-        const radius = 150.0;
-        final c = Offset(w * 0.8, h * 0.45);
+        // Wide and faint, and blurred on top: seen from the front it read
+        // as a spot.
+        const radius = 230.0;
+        final c = Offset(w * 0.8, h * 0.5);
         canvas.save();
         canvas.translate(c.dx, c.dy);
-        canvas.scale(1, 0.6);
+        canvas.scale(1, 0.45);
         canvas.drawCircle(
           Offset.zero,
           radius,
           Paint()
             ..shader = RadialGradient(
               colors: [
-                for (final t in _bell) glow.withValues(alpha: 0.34 * t.$2),
+                for (final t in _bell) glow.withValues(alpha: 0.26 * t.$2),
               ],
               stops: [for (final t in _bell) t.$1],
-            ).createShader(
-              Rect.fromCircle(center: Offset.zero, radius: radius),
-            ),
+            ).createShader(Rect.fromCircle(center: Offset.zero, radius: radius))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28),
         );
         canvas.restore();
       case Sign.sun:

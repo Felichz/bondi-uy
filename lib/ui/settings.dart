@@ -797,7 +797,7 @@ class _A11y extends ConsumerWidget {
         _Segments<TextSize>(
           keyPrefix: 'a11y-text',
           values: TextSize.values,
-          chosen: a.textSize,
+          chosen: a.textSizeIn(framed: DesktopFrame.of(context)),
           id: (s) => s.name,
           name:
               (s) => switch (s) {

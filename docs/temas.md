@@ -2,15 +2,21 @@
 
 La app tiene siete familias de estilo, cada una en versión clara y oscura:
 
-| Claro | Oscuro |
-|---|---|
-| Rambla | Rambla de noche |
-| Boleto | Boleto de noche |
-| Atardecer | Crepúsculo |
-| Bruma | Madrugada |
-| Pocitos | Noche |
-| Jacarandá | Jacarandá de noche |
-| Lluvia | Tormenta |
+| Claro | Oscuro | En el código |
+|---|---|---|
+| Esencial | Esencial de noche | `rambla` |
+| Boleto (EN: Ticket) | Boleto de noche | `boleto` |
+| Atardecer | Crepúsculo | `atardecer` |
+| Bruma | Madrugada | `bruma` |
+| Verano | Noche | `pocitos` |
+| Jacarandá | Jacarandá de noche | `jacaranda` |
+| Lluvia | Tormenta | `lluvia` |
+
+Los nombres que se ven no son de Montevideo (2026-12-02), por si la app llega a otras ciudades:
+"Rambla" pasó a "Esencial" y "Pocitos" a "Verano", y las descripciones ya no nombran la Rambla, la
+bahía ni Montevideo. Los ids del código y de la preferencia guardada (`estilo`) siguen siendo los
+de antes, para no perder lo que cada persona eligió; por eso este documento y DESIGN.md hablan de
+"Rambla" cuando se refieren al código.
 
 Además está "Cielo", que no es un estilo propio sino una elección: dibuja el cielo (y la luz) que
 corresponde a la hora. Se eligen en el ⚙ (Ajustes), desde la pantalla inicial o desde las opciones.
@@ -22,11 +28,16 @@ izquierda y las oscuras a la derecha, una familia por fila. Tocar una tarjeta el
 (clave `estilo`) y la luz (clave del modo: claro u oscuro). La sección "Claro u oscuro" sigue
 disponible (incluye "como el teléfono") y solo se esconde con "Cielo", que trae su propia luz.
 
+En la demo web de escritorio, con "Cielo" elegido, junto al idioma aparece la hora del cielo con un
+botón que pasa el día rápido (diez minutos por décima de segundo, el día entero en unos 15 s): la app
+y la página van del día a la noche. Otro botón vuelve a la hora real (`skyOffsetProvider`,
+`_DayButton` en `lib/ui/web/web_frame.dart`). Con otro estilo no aparece.
+
 Ninguna elección cierra la hoja: la app se rearma detrás y se ve el cambio. **Mantener apretado** un
 estilo (dedo o clic) desvanece la hoja y el oscurecido de atrás y muestra la app en ese estilo hasta
 soltar; no elige nada (`skinPreviewProvider`). La hoja lo avisa con un texto debajo de "Estilo".
 
-## Rambla (el original)
+## Esencial (`rambla`, el original)
 
 Es el que describe [DESIGN.md](../DESIGN.md): hojas blancas (grafito de noche) con un degradé
 apenas visible, sombras largas, letra del sistema, íconos redondeados y esquinas amplias.

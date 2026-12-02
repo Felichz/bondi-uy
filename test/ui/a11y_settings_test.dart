@@ -102,6 +102,49 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the desktop demo starts with large text, the phone does not', (
+    tester,
+  ) async {
+    // In the desktop demo the phone is scaled down to fit the window.
+    final a = await Harness.mount(
+      tester,
+      prefix: 'a11y_desktop_text',
+      demo: true,
+      frame: false,
+      size: const Size(1100, 650),
+    );
+    double scaleOf() => MediaQuery.textScalerOf(
+      tester.element(find.byKey(const ValueKey('search-destination'))),
+    ).scale(10);
+    expect(scaleOf(), closeTo(11.5, 0.01));
+    // A size the person picks is kept, there too.
+    await a.tap('button-settings');
+    await a.wait(const Duration(milliseconds: 600));
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Grande').first)
+          .hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+    );
+    await _flip(a, 'a11y-text-phone');
+    expect(a.container.read(a11yProvider).textSize, TextSize.phone);
+    expect(scaleOf(), closeTo(10, 0.01));
+    await a.close();
+  });
+
+  testWidgets('on a phone the text starts at the size of the phone', (
+    tester,
+  ) async {
+    final a = await Harness.mount(tester, prefix: 'a11y_phone_text');
+    expect(
+      MediaQuery.textScalerOf(
+        tester.element(find.byKey(const ValueKey('search-destination'))),
+      ).scale(10),
+      closeTo(10, 0.01),
+    );
+    await a.close();
+  });
+
   for (final warn in [1, 3]) {
     testWidgets('warned $warn stop${warn == 1 ? '' : 's'} before', (
       tester,

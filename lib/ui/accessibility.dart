@@ -24,7 +24,9 @@ enum TextSize {
 
 @immutable
 class A11ySettings {
-  final TextSize textSize;
+  /// Null until the person picks one: then it depends on where the app runs
+  /// ([textSizeIn]).
+  final TextSize? textSize;
   final bool bold;
   final bool highContrast;
   final bool reduceMotion;
@@ -35,7 +37,7 @@ class A11ySettings {
   final int warnStops;
 
   const A11ySettings({
-    this.textSize = TextSize.phone,
+    this.textSize,
     this.bold = false,
     this.highContrast = false,
     this.reduceMotion = false,
@@ -44,6 +46,12 @@ class A11ySettings {
   });
 
   static const standard = A11ySettings();
+
+  /// The size in use. Unchosen, it is the phone's, except in the desktop
+  /// demo: there the phone is drawn inside a frame scaled down to fit the
+  /// window, and its letters came out small, so it starts one step up.
+  TextSize textSizeIn({required bool framed}) =>
+      textSize ?? (framed ? TextSize.large : TextSize.phone);
 
   A11ySettings copyWith({
     TextSize? textSize,
@@ -107,9 +115,7 @@ class A11yPreference extends StateNotifier<A11ySettings> {
     final size = await readPreference(_keys.textSize);
     final warn = int.tryParse(await readPreference(_keys.warnStops) ?? '');
     final loaded = A11ySettings(
-      textSize:
-          TextSize.values.where((s) => s.name == size).firstOrNull ??
-          TextSize.phone,
+      textSize: TextSize.values.where((s) => s.name == size).firstOrNull,
       bold: flag(await readPreference(_keys.bold)) ?? false,
       highContrast: flag(await readPreference(_keys.highContrast)) ?? false,
       reduceMotion: flag(await readPreference(_keys.reduceMotion)) ?? false,
@@ -122,7 +128,9 @@ class A11yPreference extends StateNotifier<A11ySettings> {
   void _set(A11ySettings s) {
     state = s;
     if (!persist) return;
-    savePreference(_keys.textSize, s.textSize.name);
+    if (s.textSize case final size?) {
+      savePreference(_keys.textSize, size.name);
+    }
     savePreference(_keys.bold, '${s.bold}');
     savePreference(_keys.highContrast, '${s.highContrast}');
     savePreference(_keys.reduceMotion, '${s.reduceMotion}');
@@ -181,12 +189,13 @@ class A11yScope extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final a = ref.watch(a11yProvider);
     final mq = MediaQuery.of(context);
+    final size = a.textSizeIn(framed: DesktopFrame.of(context));
     return MediaQuery(
       data: mq.copyWith(
         textScaler:
-            a.textSize == TextSize.phone
+            size == TextSize.phone
                 ? mq.textScaler
-                : BoostedTextScaler(mq.textScaler, a.textSize.factor),
+                : BoostedTextScaler(mq.textScaler, size.factor),
         boldText: mq.boldText || a.bold,
         highContrast: mq.highContrast || a.highContrast,
         disableAnimations: mq.disableAnimations || a.reduceMotion,
@@ -194,4 +203,16 @@ class A11yScope extends ConsumerWidget {
       child: child,
     );
   }
+}
+
+/// Marks the app as drawn inside the desktop demo's phone frame (set by
+/// WebFrame), where the phone is scaled down to fit the window.
+class DesktopFrame extends InheritedWidget {
+  const DesktopFrame({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopFrame>() != null;
+
+  @override
+  bool updateShouldNotify(DesktopFrame oldWidget) => false;
 }
