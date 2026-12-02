@@ -163,8 +163,9 @@ class TileManager extends ChangeNotifier {
         if (name == null || e.type != GeometryType.point) continue;
         if (classValue != 'suburb' &&
             classValue != 'neighbourhood' &&
-            classValue != 'quarter')
+            classValue != 'quarter') {
           continue;
+        }
         res.add(
           MapLabel(name, 'neighborhood', [
             for (final g in e.geometry)

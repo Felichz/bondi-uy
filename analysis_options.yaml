@@ -11,6 +11,9 @@ analyzer:
   exclude:
     - build/**
     - node_modules/**
+    # Stale dev script: imports modules removed in the clean-architecture
+    # refactor (see docs/refactoring/CLEAN_ARCHITECTURE_MIGRATION_PLAN.md).
+    - scripts/test_gps_generator.dart
   errors:
     constant_identifier_names: ignore
 include: package:flutter_lints/flutter.yaml

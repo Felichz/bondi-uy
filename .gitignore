@@ -67,3 +67,12 @@ config/dev.json
 # Live API recordings (scripts/record_buses.mjs)
 recordings/
 videos/
+
+# Working files that stay on this machine
+CLAUDE.md
+docs/BUGS_Y_MEJORAS.md
+docs/ful-mapeo/
+docs/sonar/
+docs/workflows/
+docs/flujos/flujo-principal/3b-flujo-de-informacion-old.md
+docs/montevideo-api/

@@ -1,5 +1,7 @@
 # BondiUY
 
+[![CI](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml/badge.svg)](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml)
+
 A Flutter app (Android and web) for bus trips across Montevideo, designed "grandma first": it recommends one option,
 shows the trip on a map (light or dark), and advances through the steps on its own using the GPS: walk, wait for the
 live bus, ride, walk, arrive.
@@ -7,7 +9,7 @@ live bus, ride, walk, arrive.
 **[Try the demo](https://bondiuy.medanolabs.com)** · **[Download for Android](https://github.com/Felichz/bondi-uy/releases/latest)** · **[Case study](https://felix.medanolabs.com/work/bondiuy/)** · **Author: [Felix Andersson](https://felix.medanolabs.com)**
 
 Product and vision: [PRODUCT.md](PRODUCT.md) · Visual language: [DESIGN.md](DESIGN.md) ·
-Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-user.txt)
+Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usuario.txt)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/01-wait-dark.webp">
