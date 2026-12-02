@@ -35,11 +35,12 @@ y la página van del día a la noche. Otro botón vuelve a la hora real (`skyOff
 
 Cada cielo de Cielo es un estilo entero (letra, dibujo, esquinas). Lo que se mueve de a poco es la
 luz: media hora antes y media hora después de cada cambio, la franja del cielo deja ver la del
-siguiente, el suelo del mapa toma su color y la página de alrededor también (`skyDriftAt` en
+siguiente, el mapa toma un tinte de su luz (como mucho un octavo: con más, el mapa perdía
+contraste y quedaba gris) y la página de alrededor también (`skyDriftAt` en
 `lib/ui/theme/sky.dart`). En el momento del cambio la mezcla es mitad y mitad de los dos lados, así
 que la luz no salta. Las letras, las hojas y las tintas cambian de una vez: una tinta a mitad de
-camino sobre una hoja a mitad de camino quedaba gris sobre gris. Por lo mismo, la página llega solo
-hasta la mitad cuando pasa de clara a oscura. Ese cambio, y cualquier cambio de estilo, luz o
+camino sobre una hoja a mitad de camino quedaba gris sobre gris. Por lo mismo, cuando pasa de clara a
+oscura la página toma solo un toque (como mucho un 15 %) de la otra luz. Ese cambio, y cualquier cambio de estilo, luz o
 contraste, se desvanece en algo más de un segundo (`LookFade` en `lib/ui/look_fade.dart`). Con
 "reducir movimiento" es directo.
 

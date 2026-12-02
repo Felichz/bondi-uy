@@ -393,7 +393,8 @@ const skyDriftMinutes = 30.0;
 /// at the change itself, so the light is the same on both sides of it. Null
 /// when no change is near. The letters, sheets and inks change at once (a
 /// half-way ink on a half-way sheet would be grey on grey): what drifts is
-/// the sky's band, the map's ground and the page around the phone.
+/// the sky's band, a tint of its light on the map and the page around the
+/// phone.
 ((Skin, Brightness), double)? skyDriftAt(DateTime now) {
   final t =
       now.hour * 60 + now.minute + now.second / 60 + now.millisecond / 60000;

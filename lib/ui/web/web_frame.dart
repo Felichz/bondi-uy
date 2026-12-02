@@ -90,9 +90,10 @@ class _WebFrameState extends ConsumerState<WebFrame> {
         s,
         b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
       ), system);
-      // From light to dark only half the way: half-way, the page was a
-      // grey its text did not read on (the switch itself fades, LookFade).
-      tone = tone.toward(other, other.dark == tone.dark ? t : t / 2);
+      // From light to dark only a touch (at most 15 %): further, the page
+      // went a grey its text did not read on (the switch itself fades,
+      // LookFade).
+      tone = tone.toward(other, other.dark == tone.dark ? t : t * 0.3);
     }
     final dark = tone.dark;
     // "Cielo" brings its own light: no light-or-dark button.

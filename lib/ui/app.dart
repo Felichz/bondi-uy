@@ -191,18 +191,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 excludeSemantics: true,
                 child: BondiMap(
                   key: const ValueKey('map'),
-                  // With "Cielo", near a change of sky, the next sky's
-                  // ground comes in over the land (the light changes slowly;
-                  // the tiles are only drawn again with the new style).
+                  // With "Cielo", near a change of sky, a touch of the
+                  // other sky's light falls on the map: a tint, at most an
+                  // eighth, so the map keeps its own colors and contrast
+                  // (the ground of the other light, half-way, left it a
+                  // flat grey).
                   wash: ref.watch(
                     appSkyDriftProvider.select(
-                      (d) =>
-                          d == null
-                              ? null
-                              : BondiColors.forSkin(
-                                d.$1.$1,
-                                d.$1.$2,
-                              ).map.land.withValues(alpha: d.$2),
+                      (d) => switch (d) {
+                        ((final s, final b), final t) => Sky.of(
+                          s,
+                          b,
+                        )?.middle.withValues(alpha: t * 0.25),
+                        null => null,
+                      },
                     ),
                   ),
                   scene: buildScene(status, uiMap),
