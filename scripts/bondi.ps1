@@ -127,6 +127,9 @@ function Compilar-Web {
   try {
     & $Flutter build web --release --no-pub --pwa-strategy=none --base-href $Base `
       --dart-define=BONDI_MODO=demo "--dart-define=SOURCE_URL=$UrlCodigo" "--dart-define=APK_URL=$UrlApk"
+    # Sin esto, si la compilacion fallaba quedaba el build\web anterior y
+    # `npm run deploy` lo publicaba igual.
+    if ($LASTEXITCODE -ne 0) { Falla 'no compilo (si cambio pubspec.yaml: bondi deps)' }
   } finally { Pop-Location }
   Ok "listo en $(Join-Path $Raiz 'build\web')"
   Ok 'publicar: npm run deploy (o npm run deploy:staging)'
@@ -137,6 +140,7 @@ function Compilar-Apk {
   Push-Location $Raiz
   try {
     & $Flutter build apk --release --no-pub --dart-define=BONDI_MODO=demo
+    if ($LASTEXITCODE -ne 0) { Falla 'no compilo (si cambio pubspec.yaml: bondi deps)' }
     New-Item -ItemType Directory -Force (Join-Path $Raiz 'dist') | Out-Null
     Copy-Item (Join-Path $Raiz 'build\app\outputs\flutter-apk\app-release.apk') (Join-Path $Raiz 'dist\BondiUY-demo.apk') -Force
   } finally { Pop-Location }
