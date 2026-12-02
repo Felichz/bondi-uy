@@ -583,8 +583,9 @@ class _ThemeButton extends ConsumerWidget {
   }
 }
 
-/// With "Cielo", the sky's time and a button that plays the day fast (ten
-/// minutes every tenth of a second: a whole day in about 15 seconds), so the
+/// With "Cielo", the sky's time and a button that plays the day fast (five
+/// minutes every tenth of a second: a whole day in about 30 seconds, slow
+/// enough for each sky to fade in before the next, LookFade), so the
 /// page shows what the style does without waiting for the evening. Back to
 /// the real time from the same pill.
 class _DayButton extends ConsumerStatefulWidget {
@@ -610,7 +611,7 @@ class _DayButtonState extends ConsumerState<_DayButton> {
       _play = Timer.periodic(const Duration(milliseconds: 100), (_) {
         final offset = ref.read(skyOffsetProvider.notifier);
         offset.state = Duration(
-          minutes: (offset.state.inMinutes + 10) % (24 * 60),
+          minutes: (offset.state.inMinutes + 5) % (24 * 60),
         );
       });
     });

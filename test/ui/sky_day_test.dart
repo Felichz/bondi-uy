@@ -2,6 +2,7 @@
 // language plays the hours fast, so the page shows the sky going from day
 // to night; with any other style it is not there.
 
+import 'package:bondi_uy/ui/look_fade.dart';
 import 'package:bondi_uy/ui/theme/look.dart';
 import 'package:bondi_uy/ui/theme/sky.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ void main() {
     await a.tap('sky-play');
     // Every light the day goes through, in order.
     final seen = <(Skin, Brightness)>{start};
-    for (var i = 0; i < 80; i++) {
+    for (var i = 0; i < 160; i++) {
       await a.wait(const Duration(milliseconds: 200));
       seen.add(a.container.read(skyNowProvider));
     }
@@ -46,6 +47,34 @@ void main() {
     expect(a.container.read(skyOffsetProvider), Duration.zero);
     expect(a.container.read(skyNowProvider), start);
     expect(find.byKey(const ValueKey('sky-reset')), findsNothing);
+    await a.close();
+  });
+
+  testWidgets('a new sky fades in over the old one', (tester) async {
+    final a = await Harness.mount(
+      tester,
+      prefix: 'sky_day_fade',
+      demo: true,
+      frame: false,
+      skin: Skin.cielo,
+      size: const Size(1100, 650),
+    );
+    await a.wait(const Duration(seconds: 1));
+    final before = a.container.read(skyNowProvider);
+    final old = find.descendant(
+      of: find.byType(LookFade),
+      matching: find.byType(RawImage),
+    );
+    expect(old, findsNothing);
+    // Twelve hours later, the other light.
+    a.container.read(skyOffsetProvider.notifier).state = const Duration(
+      hours: 12,
+    );
+    await tester.pump();
+    expect(a.container.read(skyNowProvider), isNot(before));
+    expect(old, findsOneWidget, reason: 'the old screen, fading out');
+    await a.wait(const Duration(milliseconds: 1300));
+    expect(old, findsNothing);
     await a.close();
   });
 

@@ -27,6 +27,7 @@ import 'settings.dart';
 import 'texts/language_preference.dart';
 import 'texts/texts.dart';
 import 'theme/app_theme.dart';
+import 'look_fade.dart';
 import 'theme/look.dart';
 import 'theme/sky.dart';
 import 'trip/trip_panel.dart';
@@ -50,37 +51,49 @@ class BondiApp extends ConsumerWidget {
         ref.watch(a11yProvider.select((a) => a.highContrast)) ||
         (MediaQuery.maybeHighContrastOf(context) ?? false);
     pinContrast(contrast);
-    return MaterialApp(
-      title: 'BondiUY',
-      debugShowCheckedModeBanner: false,
-      theme: themeBondi(Brightness.light, skin),
-      darkTheme: themeBondi(Brightness.dark, skin),
-      // A mouse drags to scroll too (on the web, Flutter only scrolls with
-      // the wheel by default: the settings sheet and the options carousel
-      // did not move when dragged).
-      scrollBehavior: const MaterialScrollBehavior().copyWith(
-        dragDevices: PointerDeviceKind.values.toSet(),
+    final mode = ref.watch(resolvedModeProvider);
+    // A new look fades in over the old one (with "Cielo", each change of
+    // the sky through the day).
+    return LookFade(
+      look: (skin, mode, contrast),
+      still:
+          ref.watch(a11yProvider.select((a) => a.reduceMotion)) ||
+          (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+      child: MaterialApp(
+        title: 'BondiUY',
+        debugShowCheckedModeBanner: false,
+        theme: themeBondi(Brightness.light, skin),
+        darkTheme: themeBondi(Brightness.dark, skin),
+        // A mouse drags to scroll too (on the web, Flutter only scrolls with
+        // the wheel by default: the settings sheet and the options carousel
+        // did not move when dragged).
+        scrollBehavior: const MaterialScrollBehavior().copyWith(
+          dragDevices: PointerDeviceKind.values.toSet(),
+        ),
+        // The person's light or dark; "Cielo"'s by the hour; the held one's.
+        themeMode: mode,
+        locale:
+            language == Language.es
+                ? const Locale('es', 'UY')
+                : const Locale('en'),
+        // Without these, Flutter's own words (what a screen reader says for a
+        // sheet, a back button, a selected item) stayed in English.
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('es', 'UY'), Locale('en')],
+        // Changing language rebuilds everything with the new texts (the
+        // logic and its state live outside, in the providers: nothing is lost).
+        home: HomeScreen(key: ValueKey((language, skin, contrast))),
+        // On the web, on wide screens, inside a phone frame.
+        builder: (context, child) {
+          final forced = ref.watch(frameForcedProvider);
+          // The app's accessibility settings, on top of the phone's (inside
+          // the frame: they are the app's, not the page's around it).
+          return WebFrame(
+            force: forced != null,
+            child: A11yScope(child: child!),
+          );
+        },
       ),
-      // The person's light or dark; "Cielo"'s by the hour; the held one's.
-      themeMode: ref.watch(resolvedModeProvider),
-      locale:
-          language == Language.es
-              ? const Locale('es', 'UY')
-              : const Locale('en'),
-      // Without these, Flutter's own words (what a screen reader says for a
-      // sheet, a back button, a selected item) stayed in English.
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('es', 'UY'), Locale('en')],
-      // Changing language rebuilds everything with the new texts (the
-      // logic and its state live outside, in the providers: nothing is lost).
-      home: HomeScreen(key: ValueKey((language, skin, contrast))),
-      // On the web, on wide screens, inside a phone frame.
-      builder: (context, child) {
-        final forced = ref.watch(frameForcedProvider);
-        // The app's accessibility settings, on top of the phone's (inside
-        // the frame: they are the app's, not the page's around it).
-        return WebFrame(force: forced != null, child: A11yScope(child: child!));
-      },
     );
   }
 }

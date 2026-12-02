@@ -29,9 +29,14 @@ izquierda y las oscuras a la derecha, una familia por fila. Tocar una tarjeta el
 disponible (incluye "como el teléfono") y solo se esconde con "Cielo", que trae su propia luz.
 
 En la demo web de escritorio, con "Cielo" elegido, junto al idioma aparece la hora del cielo con un
-botón que pasa el día rápido (diez minutos por décima de segundo, el día entero en unos 15 s): la app
+botón que pasa el día rápido (cinco minutos por décima de segundo, el día entero en unos 30 s): la app
 y la página van del día a la noche. Otro botón vuelve a la hora real (`skyOffsetProvider`,
 `_DayButton` en `lib/ui/web/web_frame.dart`). Con otro estilo no aparece.
+
+Cada cielo de Cielo es un estilo entero (letra, dibujo, esquinas), así que los colores no pueden
+deslizarse solos de uno a otro. Cuando cambia el estilo, la luz o el contraste (por la hora, o porque
+la persona eligió otro), la pantalla anterior se desvanece sobre la nueva en algo más de un segundo
+(`LookFade` en `lib/ui/look_fade.dart`). Con "reducir movimiento" el cambio es directo.
 
 Ninguna elección cierra la hoja: la app se rearma detrás y se ve el cambio. **Mantener apretado** un
 estilo (dedo o clic) desvanece la hoja y el oscurecido de atrás y muestra la app en ese estilo hasta
