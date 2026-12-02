@@ -62,6 +62,10 @@ class BondiMap extends StatefulWidget {
   final Framing? framing;
   final MapStyle style;
 
+  /// A color laid over the ground (tiles), under the streets' names and the
+  /// trip: another light coming in.
+  final Color? wash;
+
   /// Areas covered by panels (logical px): the framing avoids them.
   final EdgeInsets margins;
 
@@ -80,6 +84,7 @@ class BondiMap extends StatefulWidget {
     required this.scene,
     required this.source,
     this.style = MapStyle.light,
+    this.wash,
     this.framing,
     this.margins = EdgeInsets.zero,
     this.obstacles,
@@ -609,6 +614,7 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     _painter.family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+    _painter.wash = widget.wash;
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;

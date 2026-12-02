@@ -29,14 +29,22 @@ izquierda y las oscuras a la derecha, una familia por fila. Tocar una tarjeta el
 disponible (incluye "como el teléfono") y solo se esconde con "Cielo", que trae su propia luz.
 
 En la demo web de escritorio, con "Cielo" elegido, junto al idioma aparece la hora del cielo con un
-botón que pasa el día rápido (cinco minutos por décima de segundo, el día entero en unos 30 s): la app
+botón que pasa el día rápido (el día entero en unos 45 s): la app
 y la página van del día a la noche. Otro botón vuelve a la hora real (`skyOffsetProvider`,
 `_DayButton` en `lib/ui/web/web_frame.dart`). Con otro estilo no aparece.
 
-Cada cielo de Cielo es un estilo entero (letra, dibujo, esquinas), así que los colores no pueden
-deslizarse solos de uno a otro. Cuando cambia el estilo, la luz o el contraste (por la hora, o porque
-la persona eligió otro), la pantalla anterior se desvanece sobre la nueva en algo más de un segundo
-(`LookFade` en `lib/ui/look_fade.dart`). Con "reducir movimiento" el cambio es directo.
+Cada cielo de Cielo es un estilo entero (letra, dibujo, esquinas). Lo que se mueve de a poco es la
+luz: media hora antes y media hora después de cada cambio, la franja del cielo deja ver la del
+siguiente, el suelo del mapa toma su color y la página de alrededor también (`skyDriftAt` en
+`lib/ui/theme/sky.dart`). En el momento del cambio la mezcla es mitad y mitad de los dos lados, así
+que la luz no salta. Las letras, las hojas y las tintas cambian de una vez: una tinta a mitad de
+camino sobre una hoja a mitad de camino quedaba gris sobre gris. Por lo mismo, la página llega solo
+hasta la mitad cuando pasa de clara a oscura. Ese cambio, y cualquier cambio de estilo, luz o
+contraste, se desvanece en algo más de un segundo (`LookFade` en `lib/ui/look_fade.dart`). Con
+"reducir movimiento" es directo.
+
+En la demo, el botón del día va rápido lejos de los cambios (diez minutos por décima de segundo) y
+lento cerca (uno), así que cada cambio dura unos seis segundos y el día entero unos 45.
 
 Ninguna elección cierra la hoja: la app se rearma detrás y se ve el cambio. **Mantener apretado** un
 estilo (dedo o clic) desvanece la hoja y el oscurecido de atrás y muestra la app en ese estilo hasta

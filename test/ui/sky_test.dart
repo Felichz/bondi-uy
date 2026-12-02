@@ -41,6 +41,34 @@ void main() {
     expect(skyAt(DateTime(2026, 11, 12, 23)), (Skin.pocitos, Brightness.dark));
   });
 
+  test('near a change of sky the light drifts, the same on both sides', () {
+    final day = DateTime(2026, 9, 28);
+    final phases = skyPhases(day);
+    DateTime at(double minute) =>
+        day.add(Duration(milliseconds: (minute * 60000).round()));
+    // Midday and midnight are far from any change.
+    expect(skyDriftAt(at(13 * 60)), isNull);
+    expect(skyDriftAt(at(1 * 60)), isNull);
+    for (var k = 1; k < phases.length; k++) {
+      final change = phases[k].$1;
+      final before = skyDriftAt(at(change - 0.01))!;
+      final after = skyDriftAt(at(change + 0.01))!;
+      // Just before, half of the coming sky; just after, half of the one
+      // gone: the same mix.
+      expect(before.$1, phases[k].$2);
+      expect(after.$1, phases[k - 1].$2);
+      expect(before.$2, closeTo(0.5, 0.01));
+      expect(after.$2, closeTo(0.5, 0.01));
+      expect(skyAt(at(change - 0.5)), phases[k - 1].$2);
+      // It starts and ends at nothing.
+      expect(skyDriftAt(at(change - 20))!.$2, closeTo(0.5 / 3, 0.01));
+      // Half an hour after, the sky gone is gone (Crepúsculo lasts an
+      // hour: by then the night is coming in).
+      final late = skyDriftAt(at(change + skyDriftMinutes + 0.5));
+      expect(late?.$1, isNot(phases[k - 1].$2));
+    }
+  });
+
   test('every sky family has a light and a dark sky', () {
     for (final s in Skin.values) {
       final light = Sky.of(s);
