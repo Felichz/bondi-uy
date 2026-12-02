@@ -13,6 +13,9 @@ import 'projection.dart';
 import 'tiles/tile_manager.dart';
 import 'tiles/tile_painter.dart';
 import '../texts/texts.dart';
+import '../theme/app_theme.dart';
+import '../theme/glyphs.dart';
+import '../theme/look.dart';
 
 class SceneDrawer {
   final TileManager tiles;
@@ -96,10 +99,13 @@ class SceneDrawer {
       for (final m in scene.marks) (m, toScreen(m.coordinate)),
     ]..removeWhere(
       (e) =>
-          e.$2.dx < -80 ||
-          e.$2.dy < -80 ||
-          e.$2.dx > size.width + 80 ||
-          e.$2.dy > size.height + 80,
+          // A leg's label can go anywhere along it, even if its middle is
+          // out of view.
+          e.$1 is! MarkerLeg &&
+          (e.$2.dx < -80 ||
+              e.$2.dy < -80 ||
+              e.$2.dx > size.width + 80 ||
+              e.$2.dy > size.height + 80),
     );
     order.sort((a, b) => _priority(a.$1) - _priority(b.$1));
 
@@ -133,6 +139,7 @@ class SceneDrawer {
       boxesMarks,
       phase,
       obstacles,
+      toScreen,
     );
     balloonBoxes
       ..clear()
@@ -200,8 +207,12 @@ class SceneDrawer {
       for (final m in scene.marks) (m, toScreen(m.coordinate)),
     ]) {
       if (m is! MarkerBus || scene.opacity(m) < 1) continue;
-      final text =
-          '${m.line} · ${m.minutes <= 0 ? tx.arrivingLower : minutes(m.minutes)}';
+      // When live, also how far it is: the map is where distance reads.
+      final text = [
+        m.line,
+        m.minutes <= 0 ? tx.arrivingLower : minutes(m.minutes),
+        if (m.meters != null && m.minutes > 0) distance(m.meters!),
+      ].join(' · ');
       if (_inBorder(
         c,
         p,
@@ -388,7 +399,8 @@ class SceneDrawer {
         text: TextSpan(
           text: neighborhood ? text.toUpperCase() : text,
           style: TextStyle(
-            fontFamily: family,
+            // Boleto: a printed street plan, in condensed print letters.
+            fontFamily: look.printed ? look.display : family,
             fontSize: size,
             fontWeight: neighborhood ? FontWeight.w600 : FontWeight.w500,
             letterSpacing: neighborhood ? 1.4 : 0.1,
@@ -676,7 +688,7 @@ class SceneDrawer {
           boards ? Icons.north_rounded : Icons.south_rounded,
           p.translate(0, dy),
           13,
-          urgent ? Colors.white : accent,
+          urgent ? _onBus : accent,
         );
       case MarkerStopQueried():
         _pulse(c, p, phase, style.walk);
@@ -736,7 +748,7 @@ class SceneDrawer {
   }
 
   /// The incoming bus: a disc with the icon and, if known, its heading. The
-  /// ring says whether it is live (green) or scheduled (amber).
+  /// ring says whether it is live (green) or scheduled (slate).
   void _vehicle(Canvas c, Offset p, double? heading, Color ring) {
     if (heading != null) {
       final ang = (heading - 90) * math.pi / 180;
@@ -756,7 +768,7 @@ class SceneDrawer {
     c.drawCircle(p.translate(0, 1.5), 13, _shadow);
     c.drawCircle(p, 13, Paint()..color = ring);
     c.drawCircle(p, 10.5, Paint()..color = style.bus);
-    _icon(c, Icons.directions_bus_rounded, p, 13, Colors.white);
+    _icon(c, Icons.directions_bus_rounded, p, 13, _onBus);
   }
 
   void _pin(Canvas c, Offset p) {
@@ -767,7 +779,7 @@ class SceneDrawer {
           ..quadraticBezierTo(p.dx - 5, p.dy - 10, head.dx - 12, head.dy + 5)
           ..arcToPoint(
             Offset(head.dx + 12, head.dy + 5),
-            radius: const Radius.circular(13),
+            radius: Radius.circular(look.radius(13)),
             largeArc: true,
           )
           ..quadraticBezierTo(p.dx + 5, p.dy - 10, p.dx, p.dy)
@@ -786,6 +798,9 @@ class SceneDrawer {
   }
 
   void _icon(Canvas c, IconData i, Offset center, double size, Color color) {
+    // Boleto draws its own pictograms (bus, walking, flag…).
+    if (paintGlyphFor(c, i, look.skin, center, size, color)) return;
+    i = iconForSkin(i, look.skin);
     final key = 'i${i.codePoint}|$size|${color.toARGB32()}';
     final tp =
         _texts[key] ??= (TextPainter(
@@ -805,13 +820,13 @@ class SceneDrawer {
 
   /// The user on the bus: [icon + line] with a blue ring and a pointer.
   void _badgeBus(Canvas c, Offset p, String line) {
-    final tl = _text2(line, 15, FontWeight.w800, Colors.white);
+    final tl = _text2(line, 15, FontWeight.w800, _onBus, figures: true);
     const height = 30.0, icon = 18.0, pad = 8.0;
     final width = pad + icon + 4 + tl.width + pad;
     final above = p.dy - height - 9;
     final box = RRect.fromRectAndRadius(
       Rect.fromLTWH(p.dx - width / 2, above, width, height),
-      const Radius.circular(10),
+      Radius.circular(look.radius(10)),
     );
     final tip =
         Path()
@@ -828,7 +843,7 @@ class SceneDrawer {
       Icons.directions_bus_rounded,
       Offset(box.left + pad + icon / 2, above + height / 2),
       icon,
-      Colors.white,
+      _onBus,
     );
     tl.paint(
       c,
@@ -844,15 +859,19 @@ class SceneDrawer {
     FontWeight w,
     Color color, {
     double spacing = 0,
+    bool figures = false,
   }) {
-    final key = 'm$size${w.value}${color.toARGB32()}|$spacing|$t';
+    // Boleto: line numbers in the ticket's mono, like on the cards.
+    if (figures && look.printed) w = FontWeight.w600;
+    final key = 'm$size${w.value}${color.toARGB32()}|$spacing|$figures|$t';
     return _texts[key] ??= () {
       if (_texts.length > 600) _texts.clear();
       return TextPainter(
         text: TextSpan(
           text: t,
           style: TextStyle(
-            fontFamily: family,
+            fontFamily:
+                look.printed ? (figures ? look.figures : look.display) : family,
             fontSize: size,
             fontWeight: w,
             color: color,
@@ -878,6 +897,9 @@ class SceneDrawer {
     _ => (15, 14),
   };
 
+  /// Ink on the line's fill (white where it reads; dark on a light coral).
+  Color get _onBus => BondiColors.onFill(style.bus);
+
   static const _queue = 7.0;
 
   _Content _measureBalloon(Balloon g) {
@@ -886,7 +908,7 @@ class SceneDrawer {
       g.title,
       14.5,
       FontWeight.w700,
-      urgent ? Colors.white : style.ink,
+      urgent ? _onBus : style.ink,
     );
     TextPainter? detail;
     final d = g.detail;
@@ -909,7 +931,7 @@ class SceneDrawer {
     final line =
         g.line == null
             ? null
-            : _text2(g.line!, 13, FontWeight.w800, Colors.white);
+            : _text2(g.line!, 13, FontWeight.w800, _onBus, figures: true);
     final double widthPill = line == null ? 0 : 6 + 14 + 3 + line.width + 7;
     final point = g.live ? 10.0 : 0.0;
     final widthText = math.max(title.width, (detail?.width ?? 0.0) + point);
@@ -930,7 +952,11 @@ class SceneDrawer {
       t.text,
       t.walk ? 12.5 : 13,
       FontWeight.w700,
-      t.walk ? style.label : Colors.white,
+      !t.walk
+          ? _onBus
+          : t.long
+          ? style.caution
+          : style.label,
     );
     return _Content(Size(8 + 15 + 3 + text.width + 9, 24), title: text);
   }
@@ -941,6 +967,7 @@ class SceneDrawer {
     List<Rect> boxesMarks,
     double phase,
     List<Rect> obstacles,
+    Offset Function(Coordinate) toScreen,
   ) {
     final candidates = [
       for (final (m, p) in marks)
@@ -972,13 +999,31 @@ class SceneDrawer {
     for (final (m, p) in candidates) {
       if (m is MarkerLeg) {
         final measure = _measureLeg(m);
-        final box = Rect.fromCenter(
-          center: p,
-          width: measure.size.width,
-          height: measure.size.height,
-        );
-        if (free(box, strict: true)) {
-          placed.add(_PlacedBalloon(box, p, content: measure, leg: m));
+        // Halfway along the leg; if that is taken (its stops, the
+        // destination, another label), elsewhere along it; and if the whole
+        // leg is taken (a short one, on screen), next to it, touching it.
+        final along = [p, for (final c in m.fallbacks) toScreen(c)];
+        final w = measure.size.width / 2 + 2, h = measure.size.height / 2 + 2;
+        final beside = [
+          for (final q in along)
+            for (final d in [
+              Offset(0, -h),
+              Offset(0, h),
+              Offset(w, 0),
+              Offset(-w, 0),
+            ])
+              q + d,
+        ];
+        for (final q in [...along, ...beside]) {
+          final box = Rect.fromCenter(
+            center: q,
+            width: measure.size.width,
+            height: measure.size.height,
+          );
+          if (free(box, strict: true)) {
+            placed.add(_PlacedBalloon(box, q, content: measure, leg: m));
+            break;
+          }
         }
         continue;
       }
@@ -1021,14 +1066,19 @@ class SceneDrawer {
       final strict = g.priority < 90;
       var chosen = options.where((o) => free(o.$2, strict: strict));
       if (chosen.isEmpty && g.priority >= 90) {
-        // The essentials are shown anyway, on the side that fits in the view.
-        // (and, of those, one that no floating control covers, if any).
-        final inView = options[0].$2.top >= area.top ? options[0] : options[1];
+        // The essentials are shown anyway, over other balloons if need be, on
+        // a side that fits in the view and that no floating control covers.
+        // Never under a control: half hidden is worse than not drawn (the
+        // panel says the same thing).
         bool clear((_Side, Rect, Offset) o) =>
             o.$2.top >= area.top &&
             o.$2.bottom <= area.bottom &&
             !obstacles.any((x) => x.overlaps(o.$2));
-        chosen = [options.take(2).where(clear).firstOrNull ?? inView];
+        final inView = options[0].$2.top >= area.top ? options[0] : options[1];
+        final pick =
+            options.where(clear).firstOrNull ??
+            (obstacles.any((x) => x.overlaps(inView.$2)) ? null : inView);
+        chosen = [if (pick != null) pick];
       }
       if (chosen.isEmpty) continue;
       final (side, box, tip) = chosen.first;
@@ -1050,13 +1100,31 @@ class SceneDrawer {
     final measure = g.content;
     final leg = g.leg;
     if (leg != null) {
-      final box = RRect.fromRectAndRadius(g.box, const Radius.circular(12));
+      final box = RRect.fromRectAndRadius(
+        g.box,
+        Radius.circular(look.radius(12)),
+      );
       c.drawRRect(box.shift(const Offset(0, 1.5)), _shadow);
       c.drawRRect(
         box,
         Paint()..color = leg.walk ? style.markerBackground : style.bus,
       );
-      final color = leg.walk ? style.label : Colors.white;
+      // A long walk is ringed and written in the caution color.
+      if (leg.long) {
+        c.drawRRect(
+          box.deflate(0.75),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = style.caution,
+        );
+      }
+      final color =
+          !leg.walk
+              ? _onBus
+              : leg.long
+              ? style.caution
+              : style.label;
       _icon(
         c,
         leg.walk ? Icons.directions_walk_rounded : Icons.directions_bus_rounded,
@@ -1079,7 +1147,7 @@ class SceneDrawer {
     final tip = g.tip.translate(0, dy);
     final urgent = balloon.tone == BalloonTone.urgent;
     final background = urgent ? style.bus : style.markerBackground;
-    final box = RRect.fromRectAndRadius(r, const Radius.circular(13));
+    final box = RRect.fromRectAndRadius(r, Radius.circular(look.radius(13)));
     // The tail comes out of the edge that faces the marker.
     final Path queue;
     switch (g.side) {
@@ -1141,13 +1209,23 @@ class SceneDrawer {
                   : [Colors.white, Colors.black.withValues(alpha: 0.07)],
         ).createShader(r),
     );
+    // Boleto: a label printed on the plan, its edge inked.
+    if (look.printed && !urgent) {
+      c.drawRRect(
+        box.deflate(0.6),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..color = style.ink.withValues(alpha: 0.45),
+      );
+    }
 
     var x0 = r.left + 10;
     final line = measure.line;
     if (line != null) {
       final pill = RRect.fromRectAndRadius(
         Rect.fromLTWH(x0, r.center.dy - 11, measure.widthPill, 22),
-        const Radius.circular(7),
+        Radius.circular(look.radius(7)),
       );
       c.drawRRect(pill, Paint()..color = style.bus);
       _icon(
@@ -1155,7 +1233,7 @@ class SceneDrawer {
         Icons.directions_bus_rounded,
         Offset(x0 + 6 + 7, r.center.dy),
         14,
-        Colors.white,
+        _onBus,
       );
       line.paint(c, Offset(x0 + 6 + 14 + 3, r.center.dy - line.height / 2));
       x0 += measure.widthPill + 8;
@@ -1253,7 +1331,7 @@ class SceneDrawer {
     placed.add(rect);
     final box = RRect.fromRectAndRadius(
       rect,
-      const Radius.circular(height / 2),
+      Radius.circular(look.radius(height / 2)),
     );
     // Tip toward the object, from the edge of the pill.
     final ang = math.atan2(dir.dy, dir.dx);
@@ -1324,7 +1402,7 @@ class SceneDrawer {
     c.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(6, y - 2, tp.width + 10, tp.height + 4),
-        const Radius.circular(6),
+        Radius.circular(look.radius(6)),
       ),
       Paint()..color = style.labelHalo.withValues(alpha: 0.75),
     );

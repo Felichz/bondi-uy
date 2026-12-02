@@ -9,6 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:bondi_uy/ui/theme/app_theme.dart';
+import 'package:bondi_uy/ui/theme/look.dart';
+import 'package:bondi_uy/ui/theme/sky.dart';
 import 'package:bondi_uy/ui/web/web_frame.dart';
 import 'package:bondi_uy/ui/web/under_the_hood.dart';
 
@@ -182,4 +185,106 @@ void main() {
       },
     );
   }
+
+  testWidgets('the frame switches the language of the page and the app', (
+    tester,
+  ) async {
+    // Too short for the board: the presentation beside the phone.
+    final a = await Harness.mount(
+      tester,
+      prefix: 'frame_language',
+      demo: true,
+      frame: true,
+      size: const Size(1100, 650),
+    );
+    await a.wait(const Duration(seconds: 2));
+    expect(
+      find.text('Tu viaje en bondi por Montevideo, paso a paso.'),
+      findsOneWidget,
+    );
+    await a.tap('web-language-en');
+    await a.wait(const Duration(milliseconds: 800));
+    expect(
+      find.text('Your bus trip across Montevideo, step by step.'),
+      findsOneWidget,
+    );
+    expect(find.text('Where to?'), findsOneWidget);
+    await a.capture('english');
+    await a.tap('web-language-es');
+    await a.wait(const Duration(milliseconds: 800));
+    expect(find.text('¿A dónde vas?'), findsOneWidget);
+    await a.close();
+  });
+
+  testWidgets(
+    'the page takes a faint cast of the chosen style, not a held one',
+    (tester) async {
+      final a = await Harness.mount(
+        tester,
+        prefix: 'frame_tone',
+        demo: true,
+        frame: true,
+        dark: true,
+        skin: Skin.atardecer,
+        size: const Size(1100, 650),
+      );
+      await a.wait(const Duration(seconds: 2));
+      // The page: the topmost full-window colored box.
+      Color ground() =>
+          tester
+              .widgetList<ColoredBox>(find.byType(ColoredBox))
+              .firstWhere(
+                (b) =>
+                    tester.getSize(find.byWidget(b)) == const Size(1100, 650),
+              )
+              .color;
+      final crepusculo = ground();
+      expect(
+        crepusculo,
+        isNot(const Color(0xFF0E1014)),
+        reason: 'a cast of the sky',
+      );
+      // Still a near-neutral page, not the sky itself.
+      expect(crepusculo.computeLuminance(), lessThan(0.03));
+      // The one accent: the style's line color.
+      final accent = BondiColors.forSkin(Skin.atardecer, Brightness.dark).bus;
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == accent,
+        ),
+        findsOneWidget,
+      );
+      // The page keeps Rambla's letters.
+      final motto = tester.widget<Text>(
+        find.text('Tu viaje en bondi por Montevideo, paso a paso.'),
+      );
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.byWidget(motto)),
+        ).style.fontFamily,
+        isNot('Fraunces'),
+      );
+      expect(motto.style?.fontFamily, isNot('Fraunces'));
+      await a.capture('crepusculo');
+
+      // A preview held down changes the phone only.
+      a.container.read(skinPreviewProvider.notifier).state = (
+        Skin.lluvia,
+        Brightness.light,
+      );
+      await a.wait(const Duration(milliseconds: 600));
+      expect(ground(), crepusculo);
+      a.container.read(skinPreviewProvider.notifier).state = null;
+      await a.wait(const Duration(milliseconds: 300));
+
+      // Rambla: the plain grey.
+      a.container.read(skinProvider.notifier).choose(Skin.rambla);
+      await a.wait(const Duration(milliseconds: 600));
+      expect(ground(), const Color(0xFF0E1014));
+      await a.close();
+    },
+  );
 }

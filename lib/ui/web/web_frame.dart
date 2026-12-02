@@ -16,7 +16,10 @@ import '../../contract/providers.dart';
 import '../platform/storage.dart';
 import '../platform/links.dart';
 import '../theme/app_theme.dart';
+import '../theme/look.dart';
+import '../theme/sky.dart';
 import '../theme/theme_preference.dart';
+import '../texts/language_preference.dart';
 import '../texts/texts.dart';
 import 'under_the_hood.dart';
 
@@ -60,6 +63,8 @@ class _WebFrameState extends ConsumerState<WebFrame> {
     final mq = MediaQuery.of(context);
     final size = mq.size;
     if (!(kIsWeb || force) || _disabled) return child;
+    // The frame's texts are global: a new language redraws it.
+    final language = ref.watch(languageProvider);
     if (size.width < 700 || size.height < 560) {
       final android = defaultTargetPlatform == TargetPlatform.android;
       final app = _Shrunk(
@@ -72,7 +77,26 @@ class _WebFrameState extends ConsumerState<WebFrame> {
       // it is the one that reports its calls).
       return ref.watch(tracesProvider) == null ? app : _Pocket(child: app);
     }
-    final c = BondiColors.of(context);
+    final tone = _Tone.of(
+      ref.watch(chosenLookProvider),
+      MediaQuery.platformBrightnessOf(context),
+    );
+    final dark = tone.dark;
+    // "Cielo" brings its own light: no light-or-dark button.
+    final cielo = ref.watch(skinProvider) == Skin.cielo;
+    // Rambla's letters and inks in the chosen light: the page stays the
+    // same page whatever the app's style.
+    final header = Theme(
+      data: themeBondi(tone.brightness),
+      child: Row(
+        children: [
+          _Marker(tone: tone),
+          const Spacer(),
+          _LanguageButton(tone: tone),
+          if (!cielo) ...[const SizedBox(width: 10), _ThemeButton(dark: dark)],
+        ],
+      ),
+    );
     // The phone fits entirely in the window, with some room above and below.
     final scale = ((size.height - 64) / (_screen.height + 24)).clamp(0.5, 1.0);
     // With a global key: when the window changes between the board and the
@@ -101,36 +125,32 @@ class _WebFrameState extends ConsumerState<WebFrame> {
         ref.watch(tracesProvider) != null &&
         size.height >= heightMinUnderTheHood &&
         size.width >= widthMinUnderTheHood(sizeCore.width);
-    final dark = c.brightness == Brightness.dark;
     if (underTheHoodPossible) {
       return ColoredBox(
-        color: dark ? const Color(0xFF06080B) : const Color(0xFFDDE1E6),
+        color: tone.board,
         child: UnderTheHood(
           light: !dark,
           sizePhone: sizeCore,
           phone: FittedBox(child: device),
-          header: Row(
-            children: [
-              _Marker(dark: dark),
-              const Spacer(),
-              _ThemeButton(dark: dark),
-            ],
-          ),
+          header: header,
         ),
       );
     }
     final width = size.width >= 1000;
     return ColoredBox(
-      color:
-          c.brightness == Brightness.dark
-              ? const Color(0xFF0E1014)
-              : const Color(0xFFEEF1F5),
+      color: tone.ground,
       child: Center(
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (width) ...[
-              const SizedBox(width: 380, child: _Presentation()),
+              SizedBox(
+                width: 380,
+                child: Theme(
+                  data: themeBondi(tone.brightness),
+                  child: _Presentation(key: ValueKey(language), header: header),
+                ),
+              ),
               const SizedBox(width: 64),
             ],
             phone,
@@ -177,7 +197,8 @@ class _Phone extends StatelessWidget {
 }
 
 class _Presentation extends StatelessWidget {
-  const _Presentation();
+  final Widget header;
+  const _Presentation({super.key, required this.header});
 
   @override
   Widget build(BuildContext context) {
@@ -189,13 +210,7 @@ class _Presentation extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              _Marker(dark: c.brightness == Brightness.dark),
-              const Spacer(),
-              _ThemeButton(dark: c.brightness == Brightness.dark),
-            ],
-          ),
+          header,
           const SizedBox(height: 20),
           Text(tx.webMotto, style: t.headlineSmall?.copyWith(height: 1.25)),
           const SizedBox(height: 14),
@@ -473,12 +488,12 @@ class _Notice extends StatelessWidget {
 
 /// Logo and name.
 class _Marker extends StatelessWidget {
-  final bool dark;
-  const _Marker({required this.dark});
+  final _Tone tone;
+  const _Marker({required this.tone});
 
   @override
   Widget build(BuildContext context) {
-    final c = BondiColors.of(context);
+    final dark = tone.dark;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -486,7 +501,7 @@ class _Marker extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: c.bus,
+            color: tone.accent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Icon(
@@ -545,6 +560,112 @@ class _ThemeButton extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "ES | EN": the language of the app (and of this page), the chosen one
+/// filled with the style's line color. Remembered, like in the app's settings.
+class _LanguageButton extends ConsumerWidget {
+  final _Tone tone;
+  const _LanguageButton({required this.tone});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = tone.dark;
+    final now = ref.watch(languageProvider);
+    final ink = dark ? const Color(0xFFE9EDF3) : const Color(0xFF111318);
+    final rim = dark ? const Color(0xFF2A323D) : const Color(0xFFD5DAE1);
+    return Material(
+      color: dark ? const Color(0xFF151A21) : Colors.white,
+      shape: StadiumBorder(side: BorderSide(color: rim)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (language, code, name) in const [
+              (Language.es, 'ES', 'Español'),
+              (Language.en, 'EN', 'English'),
+            ])
+              Semantics(
+                button: true,
+                selected: language == now,
+                label: name,
+                excludeSemantics: true,
+                child: Material(
+                  color: language == now ? tone.accent : Colors.transparent,
+                  shape: const StadiumBorder(),
+                  child: InkWell(
+                    key: ValueKey('web-language-${language.name}'),
+                    customBorder: const StadiumBorder(),
+                    onTap:
+                        () => ref
+                            .read(languageProvider.notifier)
+                            .choose(language),
+                    child: SizedBox(
+                      width: 42,
+                      height: 36,
+                      child: Center(
+                        child: Text(
+                          code,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color:
+                                language == now
+                                    ? (dark
+                                        ? const Color(0xFF111318)
+                                        : Colors.white)
+                                    : ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The page around the phone: Rambla's neutral greys, in the light of the
+/// chosen style, with a faint cast of its sky (or Boleto's paper) and its line
+/// color as the one accent. Neutral on purpose: the phone is what is shown,
+/// and a page in the same colors would hide where the app ends.
+class _Tone {
+  final Brightness brightness;
+  final Color ground;
+  final Color board;
+  final Color accent;
+  const _Tone(this.brightness, this.ground, this.board, this.accent);
+
+  bool get dark => brightness == Brightness.dark;
+
+  factory _Tone.of((Skin, ThemeMode) chosen, Brightness phone) {
+    final (skin, mode) = chosen;
+    final b = switch (mode) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => phone,
+    };
+    final dark = b == Brightness.dark;
+    final colors = BondiColors.forSkin(skin, b);
+    final cast =
+        Sky.of(skin, b)?.middle ??
+        (skin == Skin.boleto ? colors.sheetSolid : null);
+    Color tint(Color base) =>
+        cast == null ? base : Color.lerp(base, cast, dark ? 0.2 : 0.32)!;
+    return _Tone(
+      b,
+      tint(dark ? const Color(0xFF0E1014) : const Color(0xFFEEF1F5)),
+      tint(dark ? const Color(0xFF06080B) : const Color(0xFFDDE1E6)),
+      colors.bus,
     );
   }
 }

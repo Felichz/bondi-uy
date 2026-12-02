@@ -29,6 +29,9 @@ class AppState {
   /// Only in demo mode (recorded trips and simulated world); null in real use.
   final Demo? demo;
 
+  /// What the recommendation favors (walking little by default).
+  final TripPreference preference;
+
   const AppState({
     required this.location,
     required this.search,
@@ -37,6 +40,7 @@ class AppState {
     this.stopQueried,
     this.notice,
     this.demo,
+    this.preference = TripPreference.walkLess,
   });
 
   factory AppState.initial() => const AppState(
@@ -55,6 +59,7 @@ class AppState {
     Notice? notice,
     bool cleanNotice = false,
     Demo? demo,
+    TripPreference? preference,
   }) {
     return AppState(
       location: location ?? this.location,
@@ -64,6 +69,7 @@ class AppState {
       stopQueried: cleanStopQueried ? null : (stopQueried ?? this.stopQueried),
       notice: cleanNotice ? null : (notice ?? this.notice),
       demo: demo ?? this.demo,
+      preference: preference ?? this.preference,
     );
   }
 }
@@ -216,18 +222,26 @@ class OptionsPhase extends Phase {
   /// follow (see `AppActions.enfocarOpcion`). Key: option id.
   final Map<String, BusInPath> liveBuses;
 
+  /// Options kept out of the way, behind "Ver más opciones": the ones that
+  /// gain nothing against the recommended one, and the extreme ones (three
+  /// transfers or more, or only walking for more than 2 km).
+  /// `AppActions.showMoreOptions` moves them into [options].
+  final List<TripOption> more;
+
   const OptionsPhase({
     required this.status,
     this.origin,
     this.destination,
     this.options = const [],
     this.liveBuses = const {},
+    this.more = const [],
   });
 
   OptionsPhase copyWith({
     OptionsStatus? status,
     List<TripOption>? options,
     Map<String, BusInPath>? liveBuses,
+    List<TripOption>? more,
   }) {
     return OptionsPhase(
       status: status ?? this.status,
@@ -235,6 +249,7 @@ class OptionsPhase extends Phase {
       destination: destination,
       options: options ?? this.options,
       liveBuses: liveBuses ?? this.liveBuses,
+      more: more ?? this.more,
     );
   }
 }

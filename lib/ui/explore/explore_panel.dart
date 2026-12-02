@@ -11,11 +11,12 @@ import '../ui_status.dart';
 import '../map/obstacles.dart';
 import '../formats.dart';
 import '../theme/badges.dart';
-import '../theme/theme_preference.dart';
 import '../theme/app_theme.dart';
 import '../theme/sheet.dart';
-import '../texts/language_preference.dart';
 import '../texts/texts.dart';
+import '../theme/glyphs.dart';
+import '../theme/look.dart';
+import '../settings.dart';
 
 class ExplorePanel extends ConsumerWidget {
   const ExplorePanel({super.key});
@@ -71,9 +72,7 @@ class ExplorePanel extends ConsumerWidget {
               children: [
                 RecenterButton(),
                 SizedBox(height: 12),
-                MapObstacle(child: _ButtonLanguage()),
-                SizedBox(height: 12),
-                MapObstacle(child: _ButtonTheme()),
+                MapObstacle(child: _ButtonSettings()),
               ],
             ),
           ),
@@ -91,85 +90,18 @@ class ExplorePanel extends ConsumerWidget {
   }
 }
 
-/// "EN" / "ES": shows the language it switches to.
-class _ButtonLanguage extends ConsumerWidget {
-  const _ButtonLanguage();
+/// ⚙: settings (what the recommendation favors, the style, light or dark,
+/// the language).
+class _ButtonSettings extends ConsumerWidget {
+  const _ButtonSettings();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = BondiColors.of(context);
-    final language = ref.watch(languageProvider);
-    return Semantics(
-      button: true,
-      label: tx.languageLabel,
-      excludeSemantics: true,
-      child: Pressable(
-        child: Sheet(
-          padding: EdgeInsets.zero,
-          radio: BorderRadius.circular(28),
-          elevated: false,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: const ValueKey('button-language'),
-              customBorder: const CircleBorder(),
-              onTap: () => ref.read(languageProvider.notifier).alternate(),
-              child: SizedBox(
-                width: 52,
-                height: 52,
-                child: Center(
-                  child: Text(
-                    language == Language.es ? 'EN' : 'ES',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: c.text,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ButtonTheme extends ConsumerWidget {
-  const _ButtonTheme();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(preferenceThemeProvider);
-    final (icon, name) = switch (mode) {
-      ThemeMode.system => (Icons.brightness_auto_rounded, tx.themeAutomatic),
-      ThemeMode.light => (Icons.light_mode_rounded, tx.themeLight),
-      ThemeMode.dark => (Icons.dark_mode_rounded, tx.themeDark),
-    };
-    return SheetButton(
-      key: const ValueKey('button-theme'),
-      icon: icon,
-      label: tx.themeLabel(name),
-      onTap: () {
-        ref.read(preferenceThemeProvider.notifier).next();
-        final fresh = switch (ref.read(preferenceThemeProvider)) {
-          ThemeMode.system => tx.themeNoticeAutomatic,
-          ThemeMode.light => tx.themeNoticeLight,
-          ThemeMode.dark => tx.themeNoticeDark,
-        };
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(fresh),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-      },
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => SheetButton(
+    key: const ValueKey('button-settings'),
+    icon: Icons.settings_rounded,
+    label: tx.settingsTitle,
+    onTap: () => showSettings(context, ref),
+  );
 }
 
 class _CardSearch extends ConsumerWidget {
@@ -186,28 +118,31 @@ class _CardSearch extends ConsumerWidget {
     if (destination == null) {
       return Sheet(
         padding: EdgeInsets.zero,
-        radio: BorderRadius.circular(30),
+        radio: rr(30),
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            key: const ValueKey('search-destination'),
-            onTap: () => open(SearchField.destination),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, size: 26, color: c.text),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      tx.whereAreYouGoing,
-                      style: t.titleLarge?.copyWith(
-                        color: c.textSoft,
-                        fontWeight: FontWeight.w500,
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              key: const ValueKey('search-destination'),
+              onTap: () => open(SearchField.destination),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                child: Row(
+                  children: [
+                    BIcon(Icons.search_rounded, size: 26, color: c.text),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        tx.whereAreYouGoing,
+                        style: t.titleLarge?.copyWith(
+                          color: c.textSoft,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -217,30 +152,34 @@ class _CardSearch extends ConsumerWidget {
     return Sheet(
       key: const ValueKey('search-full'),
       padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
-      radio: BorderRadius.circular(26),
+      radio: rr(26),
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => open(SearchField.destination),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx.from(pointName(search.origin)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.bodyMedium?.copyWith(fontSize: 14),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    pointName(destination),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.titleLarge,
-                  ),
-                ],
+            child: Semantics(
+              button: true,
+              hint: tx.changeDestination,
+              child: InkWell(
+                borderRadius: rr(12),
+                onTap: () => open(SearchField.destination),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx.from(pointName(search.origin)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyMedium?.copyWith(fontSize: 14),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      pointName(destination),
+                      maxLines: linesFor(context, 1),
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleLarge,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -275,11 +214,11 @@ class _NoticeLocation extends ConsumerWidget {
     return Sheet(
       key: const ValueKey('notice-location'),
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-      radio: BorderRadius.circular(20),
+      radio: rr(20),
       elevated: false,
       child: Row(
         children: [
-          Icon(Icons.location_off_rounded, color: c.alert),
+          BIcon(Icons.location_off_rounded, color: c.alert),
           const SizedBox(width: 12),
           Expanded(
             child: Text(text, style: TextStyle(fontSize: 15, color: c.text)),
@@ -304,7 +243,7 @@ class _SheetStop extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     return Sheet(
       padding: EdgeInsets.zero,
-      radio: BorderRadius.circular(28),
+      radio: rr(28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -321,7 +260,7 @@ class _SheetStop extends ConsumerWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: c.layerBorder),
                   ),
-                  child: Icon(Icons.hail_rounded, color: c.text),
+                  child: BIcon(Icons.hail_rounded, color: c.text),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -341,7 +280,7 @@ class _SheetStop extends ConsumerWidget {
                   key: const ValueKey('stop-close'),
                   tooltip: tx.close,
                   onPressed: () => ref.read(appActionsProvider).closeStop(),
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const BIcon(Icons.close_rounded),
                 ),
               ],
             ),
@@ -420,7 +359,7 @@ class _SheetStop extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: l.live ? c.live : c.alert,
+                            color: l.live ? c.live : c.scheduled,
                           ),
                         ),
                       ],
@@ -448,7 +387,7 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 34, color: c.textFaint),
+          BIcon(icon, size: 34, color: c.textFaint),
           const SizedBox(height: 12),
           Text(
             text,

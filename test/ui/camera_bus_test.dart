@@ -73,6 +73,39 @@ void main() {
       expect(find.text('Ver el bus'), findsOneWidget);
       await a.capture('following_me');
 
+      // With the bus already in sight there is nothing to go see: zoomed
+      // out by hand until the whole route fits, the button goes away.
+      double scale() =>
+          tester
+              .widget<AnimatedScale>(
+                find.byKey(const ValueKey('button-camera-scale')),
+              )
+              .scale;
+      expect(scale(), 1);
+      final center =
+          tester.getCenter(find.byType(Scaffold).first) - const Offset(0, 150);
+      for (var i = 0; i < 3; i++) {
+        final f1 = await tester.startGesture(center - const Offset(120, 0));
+        final f2 = await tester.startGesture(center + const Offset(120, 0));
+        for (var k = 1; k <= 10; k++) {
+          await f1.moveTo(center - Offset(120 - 11.0 * k, 0));
+          await f2.moveTo(center + Offset(120 - 11.0 * k, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await f1.up();
+        await f2.up();
+        await a.wait(const Duration(milliseconds: 300));
+      }
+      // The bus ends up under the step card: the map is pulled down.
+      await tester.dragFrom(center, const Offset(0, 220));
+      await a.wait(const Duration(milliseconds: 400));
+      expect(scale(), 0, reason: 'the bus is in sight');
+      await a.capture('bus_in_sight');
+      // Back to following the user (re-center), the bus out of sight again.
+      await a.tap('button-recenter');
+      await a.wait(const Duration(seconds: 2));
+      expect(scale(), 1, reason: 'the bus is out of sight again');
+
       await tester.tap(button);
       await a.wait(const Duration(seconds: 1));
       expect(find.text('Verme a mí'), findsOneWidget);

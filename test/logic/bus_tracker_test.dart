@@ -126,4 +126,51 @@ void main() {
       expect(next.minutes, 4);
     },
   );
+
+  // Looking at options: a bus that passes before you can reach the stop is
+  // not your bus. The next one that you can catch is (decision of
+  // 2026-11-30, docs/prioridades-visuales.md).
+  test('while choosing, a bus you cannot catch makes room for the next', () {
+    final tracker = BusTracker(line: 'D1', route: route);
+    StopArrival at(double metersBefore, String vehicle, int minutes) =>
+        StopArrival(
+          BusArrival(
+            line: 'D1',
+            minutes: minutes,
+            live: true,
+            position: Polyline(shape).pointAt(route.routeStop - metersBefore),
+          ),
+          vehicle: vehicle,
+        );
+    // Five minutes of walking: the one in 2 min cannot be caught.
+    final b =
+        tracker.choose(
+          [at(600, 'near', 2), at(3000, 'far', 9)],
+          retain: false,
+          catchableFrom: 5,
+        )!;
+    expect(b.minutes, 9);
+    // Half a minute of margin: 4.5 min of walking still catches one in 4.
+    expect(
+      BusTracker(
+        line: 'D1',
+        route: route,
+      ).choose([at(1200, 'x', 4)], retain: false, catchableFrom: 4.5)?.minutes,
+      4,
+    );
+    // The one we followed came too close to catch: the next one, not
+    // "arrived".
+    final again =
+        tracker.choose(
+          [at(2000, 'far', 4), at(5000, 'later', 15)],
+          retain: false,
+          catchableFrom: 5,
+        )!;
+    expect(again.minutes, 15);
+    // None can be caught: no bus to show.
+    expect(
+      tracker.choose([at(500, 'far', 1)], retain: false, catchableFrom: 5),
+      isNull,
+    );
+  });
 }

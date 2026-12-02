@@ -13,11 +13,14 @@ import '../common.dart';
 import '../ui_status.dart';
 import '../map/obstacles.dart';
 import '../formats.dart';
+import '../spoken.dart';
 import '../theme/badges.dart';
 import '../theme/app_theme.dart';
 import '../theme/sheet.dart';
 import 'itinerary.dart';
 import '../texts/texts.dart';
+import '../theme/glyphs.dart';
+import '../theme/look.dart';
 
 class TripPanel extends ConsumerStatefulWidget {
   const TripPanel({super.key});
@@ -144,22 +147,29 @@ class _TripPanelState extends ConsumerState<TripPanel> {
               left: 12,
               right: 12,
               bottom: 78,
+              // The map keeps clear of the whole notice from its first frame,
+              // not of what it covers while it grows in (that lags a frame
+              // behind and lets a balloon slip under it).
               child: Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  switchInCurve: Curves.easeOutBack,
-                  transitionBuilder:
-                      (c, a) => FadeTransition(
-                        opacity: a,
-                        child: ScaleTransition(scale: a, child: c),
-                      ),
-                  child:
-                      advance == null
-                          ? const SizedBox.shrink()
-                          : MapObstacle(
-                            key: ValueKey('advance-${advance.id}'),
-                            child: _AdvancePill(advance.text, advance.icon),
-                          ),
+                child: MapObstacle(
+                  active: advance != null,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    switchInCurve: Curves.easeOutBack,
+                    transitionBuilder:
+                        (c, a) => FadeTransition(
+                          opacity: a,
+                          child: ScaleTransition(scale: a, child: c),
+                        ),
+                    child:
+                        advance == null
+                            ? const SizedBox.shrink()
+                            : _AdvancePill(
+                              advance.text,
+                              advance.icon,
+                              key: ValueKey('advance-${advance.id}'),
+                            ),
+                  ),
                 ),
               ),
             ),
@@ -187,18 +197,18 @@ class _TripPanelState extends ConsumerState<TripPanel> {
 class _AdvancePill extends StatelessWidget {
   final String text;
   final IconData icon;
-  const _AdvancePill(this.text, this.icon);
+  const _AdvancePill(this.text, this.icon, {super.key});
 
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
-    return Semantics(
-      liveRegion: true,
+    // Said with the new step's heading (_lead), not twice.
+    return ExcludeSemantics(
       child: Container(
         padding: const EdgeInsets.fromLTRB(7, 7, 16, 7),
         decoration: BoxDecoration(
           color: c.action,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: rr(24),
           boxShadow: [
             BoxShadow(
               color: c.shadow,
@@ -214,14 +224,14 @@ class _AdvancePill extends StatelessWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(color: c.live, shape: BoxShape.circle),
-              child: const Icon(
+              child: BIcon(
                 Icons.check_rounded,
                 size: 18,
-                color: Colors.white,
+                color: BondiColors.onFill(c.live),
               ),
             ),
             const SizedBox(width: 10),
-            Icon(icon, size: 18, color: c.overAction.withValues(alpha: 0.7)),
+            BIcon(icon, size: 18, color: c.overAction.withValues(alpha: 0.7)),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -258,7 +268,7 @@ class _CardStep extends StatelessWidget {
       active: urgent,
       child: Sheet(
         key: const ValueKey('trip-card'),
-        radio: BorderRadius.circular(28),
+        radio: rr(28),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,7 +276,14 @@ class _CardStep extends StatelessWidget {
             _Header(f),
             const SizedBox(height: 10),
             _StripSteps(f),
-            const SizedBox(height: 16),
+            // Boleto: the stub with the steps tears off from the instruction.
+            if (look.printed)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Perforation(),
+              )
+            else
+              const SizedBox(height: 16),
             switch (t) {
               WalkLeg() => _StepWalk(f, t, destination),
               WaitLeg() => _StepWait(f, t),
@@ -340,7 +357,7 @@ class _HighlightState extends State<_Highlight>
           (context, child) => DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: rr(28),
               border: Border.all(
                 color: c.bus.withValues(
                   alpha: _c.isAnimating ? 0.45 + 0.55 * _c.value : 1,
@@ -361,24 +378,31 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
-    final style = TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      color: c.textSoft,
-      fontFeatures: const [FontFeature.tabularFigures()],
+    final style = look.label(
+      TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: c.textSoft,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
     return Row(
       children: [
-        Text(
-          tx.stepNofM(f.currentStep + 1, f.totalSteps),
-          key: const ValueKey('trip-step'),
-          style: style,
+        // Said with the instruction (the card's heading), not apart.
+        ExcludeSemantics(
+          child: Text(
+            look.caps(tx.stepNofM(f.currentStep + 1, f.totalSteps)),
+            semanticsLabel: tx.stepNofM(f.currentStep + 1, f.totalSteps),
+            key: const ValueKey('trip-step'),
+            style: style,
+          ),
         ),
         const Spacer(),
-        Icon(Icons.flag_rounded, size: 15, color: c.textSoft),
+        BIcon(Icons.flag_rounded, size: 15, color: c.textSoft),
         const SizedBox(width: 4),
         Text(
-          tx.arrive(time(f.option.arrival)),
+          look.caps(tx.arrive(time(f.option.arrival))),
+          semanticsLabel: tx.arrive(time(f.option.arrival)),
           key: const ValueKey('trip-arrive'),
           style: style,
         ),
@@ -400,82 +424,132 @@ class _StripSteps extends StatelessWidget {
       BusLeg() => c.bus,
     };
     final fraction = f.progress.fraction;
-    return Row(
-      children: [
-        for (var i = 0; i < f.totalSteps; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          Expanded(
-            flex: f.option.legs[i] is BusLeg ? 3 : 2,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: SizedBox(
-                height: 5,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(
-                      color:
-                          i < f.currentStep
-                              ? c.text.withValues(alpha: 0.55)
-                              : i == f.currentStep
-                              ? color(f.option.legs[i]).withValues(alpha: 0.25)
-                              : c.separator,
-                    ),
-                    // The current step fills with its progress.
-                    if (i == f.currentStep)
-                      FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor:
-                            fraction == null ? 1 : math.max(0.12, fraction),
-                        child: ColoredBox(color: color(f.option.legs[i])),
+    // Drawn progress; the words say it (the step, the meters, the stops).
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < f.totalSteps; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              flex: f.option.legs[i] is BusLeg ? 3 : 2,
+              child: ClipRRect(
+                borderRadius: rr(3),
+                child: SizedBox(
+                  height: 5,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color:
+                            i < f.currentStep
+                                ? c.text.withValues(alpha: 0.55)
+                                : i == f.currentStep
+                                ? color(
+                                  f.option.legs[i],
+                                ).withValues(alpha: 0.25)
+                                : c.separator,
                       ),
-                  ],
+                      // The current step fills with its progress.
+                      if (i == f.currentStep)
+                        FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor:
+                              fraction == null ? 1 : math.max(0.12, fraction),
+                          child: ColoredBox(color: color(f.option.legs[i])),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
+}
+
+/// What a screen reader says first on a step, and again whenever it
+/// changes: what just happened (the previous step done, as the green pill
+/// shows it), the step, and the instruction. The card's heading, and a live
+/// region: a new step is announced without moving the focus (WCAG 4.1.3).
+String _lead(TripPhase f) {
+  final done =
+      f.currentStep == 0
+          ? null
+          : switch (f.option.legs[f.currentStep - 1]) {
+            WalkLeg() => tx.arrivedToStop,
+            WaitLeg(:final line) => tx.boardedOn(line),
+            BusLeg(:final line) => tx.gotOffLine(line),
+          };
+  final step = tx.stepNofM(f.currentStep + 1, f.totalSteps);
+  if (done == null) return '$step. ';
+  // "¡Buen viaje!" already ends a sentence.
+  final end = RegExp(r'[.!?]$').hasMatch(done) ? ' ' : '. ';
+  return '$done$end$step. ';
 }
 
 class _Title extends StatelessWidget {
   final Widget icon;
   final String title;
   final String? detail;
-  const _Title({required this.icon, required this.title, this.detail});
+
+  /// Said before the title ([_lead]).
+  final String lead;
+
+  /// Said after the detail (the bell, on the last stop).
+  final String? then;
+  const _Title({
+    required this.icon,
+    required this.title,
+    required this.lead,
+    this.detail,
+    this.then,
+  });
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        icon,
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                key: const ValueKey('trip-instruction'),
-                style: t.headlineSmall,
-              ),
-              if (detail != null) ...[
-                const SizedBox(height: 2),
+    final said = [
+      '$lead$title',
+      if (detail != null) detail!,
+      if (then != null) then!,
+    ].join('. ');
+    return Semantics(
+      header: true,
+      // Flutter 3.38 on Android reads headingLevel, not header alone.
+      headingLevel: 1,
+      liveRegion: true,
+      label: speak(said),
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          icon,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  detail!,
-                  key: const ValueKey('trip-detail'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodyMedium,
+                  title,
+                  key: const ValueKey('trip-instruction'),
+                  style: t.headlineSmall,
                 ),
+                if (detail != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    detail!,
+                    key: const ValueKey('trip-detail'),
+                    maxLines: linesFor(context, 2),
+                    overflow: TextOverflow.ellipsis,
+                    style: t.bodyMedium,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -499,16 +573,38 @@ class _Figure extends StatelessWidget {
         large,
         maxLines: 1,
         softWrap: false,
-        style: TextStyle(
-          fontSize: 34,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -1,
-          height: 1.15,
-          color: color ?? c.text,
-          fontFeatures: const [FontFeature.tabularFigures()],
+        style: look.title(
+          TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1,
+            height: 1.15,
+            color: color ?? c.text,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     );
+    if (largeText(context)) {
+      // Large text: the figure and its note one under the other (side by
+      // side the note ran off the card).
+      return Column(
+        key: const ValueKey('trip-figure'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          number,
+          if (small != null)
+            Text(
+              small!,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: c.textSoft,
+              ),
+            ),
+        ],
+      );
+    }
     return Row(
       key: const ValueKey('trip-figure'),
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -606,7 +702,7 @@ class _IconRound extends StatelessWidget {
                     ),
               ),
             ),
-          Icon(icon, color: color, size: 26),
+          BIcon(icon, color: color, size: 26),
         ],
       ),
     );
@@ -642,16 +738,25 @@ class _StepWalk extends StatelessWidget {
           ),
           title: t.isAtDestination ? tx.walksOnDestination : tx.walksToTheStop,
           detail: destination,
+          lead: _lead(f),
         ),
-        const SizedBox(height: 12),
-        _Figure(
-          distance(rest),
-          small: tx.walking(duration(secondsWalking(rest))),
-        ),
+        // With a bus coming, the first thing read is whether you make it
+        // (docs/prioridades-visuales.md, section 4); how far you still have
+        // to go moves under the track, on your side.
         if (!t.isAtDestination && f.busExpected != null) ...[
           const SizedBox(height: 12),
-          _BusThatComes(f.busExpected!, secondsWalking(rest)),
-        ] else if (next is WaitLeg) ...[
+          _Verdict(f.busExpected!, secondsWalking(rest)),
+          const SizedBox(height: 10),
+          _BusThatComes(f.busExpected!, rest),
+        ] else ...[
+          const SizedBox(height: 12),
+          _Figure(
+            distance(rest),
+            small: tx.walking(duration(secondsWalking(rest))),
+          ),
+        ],
+        if ((t.isAtDestination || f.busExpected == null) &&
+            next is WaitLeg) ...[
           const SizedBox(height: 10),
           _After(tx.afterWait(next.line)),
         ],
@@ -670,7 +775,7 @@ class _After extends StatelessWidget {
     final c = BondiColors.of(context);
     return Row(
       children: [
-        Icon(
+        BIcon(
           Icons.subdirectory_arrow_right_rounded,
           size: 18,
           color: c.textFaint,
@@ -679,7 +784,7 @@ class _After extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: linesFor(context, 1),
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 15, color: c.textSoft),
           ),
@@ -689,35 +794,52 @@ class _After extends StatelessWidget {
   }
 }
 
-/// While you walk to the stop: when your bus passes and whether you make it.
-class _BusThatComes extends StatelessWidget {
+/// Do you make it? Said first, large: with time to spare (green when the
+/// time is live), just (amber: pick up the pace), or not (amber: the bus gets
+/// there first).
+class _Verdict extends StatelessWidget {
   final BusInPath bus;
   final int secondsUntilStop;
-  const _BusThatComes(this.bus, this.secondsUntilStop);
+  const _Verdict(this.bus, this.secondsUntilStop);
 
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
-    final just = bus.minutes * 60 < secondsUntilStop;
-    final color = !bus.live || just ? c.alert : c.live;
-    return Layer(
-      key: const ValueKey('trip-incoming-bus'),
-      padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+    // In the same minutes the card shows under the track ("3 min" against
+    // "Pasa en 5 min"), so the spare time adds up: 2 min, not 1.
+    final spare = bus.minutes - (secondsUntilStop / 60).round();
+    final (icon, text, color) =
+        spare >= 2
+            ? (
+              Icons.check_circle_rounded,
+              tx.verdictSpare(minutes(spare)),
+              bus.live ? c.live : c.text,
+            )
+            : spare >= 0
+            ? (Icons.directions_run_rounded, tx.verdictTight, c.alert)
+            : (Icons.directions_run_rounded, tx.verdictLate(bus.line), c.alert);
+    // Whether you make it can change on the way: said when it does.
+    return Semantics(
+      liveRegion: true,
+      label: text,
+      excludeSemantics: true,
       child: Row(
         children: [
-          BadgeLine(bus.line),
-          const SizedBox(width: 10),
-          if (bus.live) LiveDot(color: color),
-          if (bus.live) const SizedBox(width: 4),
+          BIcon(icon, size: 28, color: color),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
-              just
-                  ? tx.passesQuickly(minutes(bus.minutes))
-                  : tx.passesInShort(minutes(bus.minutes), live: bus.live),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: color,
+              text,
+              key: const ValueKey('trip-verdict'),
+              maxLines: linesFor(context, 2),
+              style: look.title(
+                TextStyle(
+                  fontSize: 22,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: color,
+                ),
               ),
             ),
           ),
@@ -725,6 +847,278 @@ class _BusThatComes extends StatelessWidget {
       ),
     );
   }
+}
+
+/// While you walk to the stop: the race, drawn. One track with your stop in
+/// the middle; you come from the left, the bus from the right, each as far
+/// away as the time it still needs. Who gets there first is seen before
+/// anything is read; under the track, the two times in words. Colors keep
+/// their one meaning: blue is you, red the line, green/slate where the bus
+/// time comes from (live / scheduled), amber only when it is tight.
+class _BusThatComes extends StatelessWidget {
+  final BusInPath bus;
+
+  /// Meters you still have to walk to the stop.
+  final int meters;
+  const _BusThatComes(this.bus, this.meters);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BondiColors.of(context);
+    final busSeconds = bus.minutes * 60;
+    final secondsUntilStop = secondsWalking(meters);
+    final source = bus.live ? c.live : c.scheduled;
+    final mine = c.walk;
+    // The race is drawn; said, it is the two times.
+    final said = speak(
+      '${distance(meters)}, ${tx.walking(duration(secondsUntilStop))}. '
+      '${bus.line}: ${spokenEta(bus.minutes, live: bus.live, exact: true)}',
+    );
+    return Semantics(
+      label: said,
+      excludeSemantics: true,
+      child: Layer(
+        key: const ValueKey('trip-incoming-bus'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 34,
+              child: _RaceTrack(
+                you: secondsUntilStop,
+                bus: busSeconds,
+                line: bus.line,
+                live: bus.live,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        BIcon(
+                          Icons.directions_walk_rounded,
+                          size: 18,
+                          color: mine,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${distance(meters)} · ${duration(secondsUntilStop)}',
+                          key: const ValueKey('trip-race'),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: mine,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      children: [
+                        if (bus.live)
+                          LiveDot(color: source, size: 8)
+                        else
+                          BIcon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                            color: source,
+                          ),
+                        const SizedBox(width: 4),
+                        Text(
+                          tx.passesInShort(bus.minutes, live: bus.live),
+                          key: const ValueKey('trip-incoming-bus-eta'),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: source,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The race track: the stop in the middle, you on the left and the bus on
+/// the right at distances proportional to the seconds each still needs.
+/// The positions glide when the times change (a new GPS fix, a bus reading).
+class _RaceTrack extends StatelessWidget {
+  final int you;
+  final int bus;
+  final String line;
+  final bool live;
+  const _RaceTrack({
+    required this.you,
+    required this.bus,
+    required this.line,
+    required this.live,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BondiColors.of(context);
+    // The longer of the two times fills its half; never closer than a
+    // minute, so a stop a few seconds away does not look like a jump.
+    final scale = math.max(60, math.max(you, bus)) * 1.08;
+    final reduce = MediaQuery.of(context).disableAnimations;
+    return TweenAnimationBuilder<Offset>(
+      tween: Tween(end: Offset(you / scale, bus / scale)),
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      builder:
+          (context, f, _) => CustomPaint(
+            painter: _RacePainter(
+              font: DefaultTextStyle.of(context).style,
+              you: f.dx.clamp(0.0, 1.0),
+              bus: f.dy.clamp(0.0, 1.0),
+              line: line,
+              live: live,
+              c: c,
+            ),
+          ),
+    );
+  }
+}
+
+class _RacePainter extends CustomPainter {
+  /// The app's text style, so the line number is drawn in its typeface.
+  final TextStyle font;
+  final double you;
+  final double bus;
+  final String line;
+  final bool live;
+  final BondiColors c;
+  _RacePainter({
+    required this.font,
+    required this.you,
+    required this.bus,
+    required this.line,
+    required this.live,
+    required this.c,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final mid = size.width / 2;
+    final label = TextPainter(
+      text: TextSpan(
+        text: line,
+        style: font.merge(
+          TextStyle(
+            color: BondiColors.onFill(c.bus),
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            fontFeatures: [FontFeature.tabularFigures()],
+            decoration: TextDecoration.none,
+          ),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final badge = Size(math.max(34, label.width + 16), 24);
+    final leftSpan = mid - 12;
+    final rightSpan = size.width - mid - badge.width / 2 - 2;
+    final xYou = mid - leftSpan * you;
+    final xBus = mid + rightSpan * bus;
+
+    // The rail: the whole way, faint.
+    canvas.drawLine(
+      Offset(4, y),
+      Offset(size.width - 4, y),
+      Paint()
+        ..color = c.separator
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+    // The bus's way to the stop: a red stroke, as on the map.
+    canvas.drawLine(
+      Offset(mid, y),
+      Offset(xBus, y),
+      Paint()
+        ..color = c.bus
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+    // Your way to the stop: blue dots, as on the map.
+    final dots = Paint()..color = c.walk;
+    for (var x = mid - 8; x > xYou + 6; x -= 8) {
+      canvas.drawCircle(Offset(x, y), 2.2, dots);
+    }
+    // The stop: a red ring, like the boarding stop on the map.
+    canvas.drawCircle(Offset(mid, y), 8.5, Paint()..color = c.sheetSolid);
+    canvas.drawCircle(
+      Offset(mid, y),
+      7,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = c.bus,
+    );
+    // The bus: its line badge, with the live ring.
+    final r = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(xBus, y),
+        width: badge.width,
+        height: badge.height,
+      ),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(
+      r.shift(const Offset(0, 1.5)),
+      Paint()
+        ..color = c.shadow
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawRRect(r, Paint()..color = c.bus);
+    if (live) {
+      canvas.drawRRect(
+        r.inflate(2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = c.live,
+      );
+    }
+    label.paint(canvas, Offset(xBus - label.width / 2, y - label.height / 2));
+    // You: the blue dot with a white ring, as on the map.
+    canvas.drawCircle(
+      Offset(xYou, y),
+      12,
+      Paint()..color = c.walk.withValues(alpha: 0.16),
+    );
+    canvas.drawCircle(Offset(xYou, y), 8, Paint()..color = Colors.white);
+    canvas.drawCircle(Offset(xYou, y), 6, Paint()..color = c.walk);
+  }
+
+  @override
+  bool shouldRepaint(_RacePainter o) =>
+      o.you != you ||
+      o.bus != bus ||
+      o.line != line ||
+      o.live != live ||
+      o.c != c;
 }
 
 class _StepWait extends StatefulWidget {
@@ -786,9 +1180,9 @@ class _StepWaitState extends State<_StepWait> {
       );
     } else if (bus != null) {
       figure = _Figure(
-        tx.inApprox(minutes(bus.minutes)),
+        tx.inApprox(bus.minutes),
         small: tx.perSchedule,
-        color: c.alert,
+        color: c.scheduled,
       );
     } else {
       figure = Text(
@@ -797,11 +1191,28 @@ class _StepWaitState extends State<_StepWait> {
         style: TextStyle(fontSize: 16, color: c.textSoft),
       );
     }
+    // Said: the bus and when it comes, in steps a voice can follow
+    // ([spokenEta]); a live region, so it speaks when that changes.
+    final eta = switch (bus) {
+      _ when arrived => '${tx.arrivedYourBus} ${tx.waveAndBoard}',
+      null => tx.withoutDataBus,
+      BusInPath(live: true) =>
+        '${t.line}: ${spokenEta(bus.minutes, live: true)}',
+      _ =>
+        '${t.line}: ${spokenEta(bus.minutes, live: false)}, ${tx.perSchedule}',
+    };
+    final saidFigure = Semantics(
+      liveRegion: true,
+      label: speak(eta),
+      excludeSemantics: true,
+      child: figure,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Title(
           icon: BadgeLine(t.line, large: true),
+          lead: _lead(f),
           title: tx.wait(t.line),
           detail: [
             if (t.destinationLine != null)
@@ -810,35 +1221,40 @@ class _StepWaitState extends State<_StepWait> {
           ].join(' · '),
         ),
         const SizedBox(height: 12),
-        figure,
+        saidFigure,
         if ((meters != null || arrived) && start != null) ...[
           const SizedBox(height: 14),
           _TrackBus(meters: meters ?? 0, metersStart: start),
         ],
         if (arrived) ...[
           const SizedBox(height: 12),
-          Text(
-            tx.waveAndBoard,
-            style: TextStyle(fontSize: 15, color: c.textSoft),
+          // Said with "your bus is here" above.
+          ExcludeSemantics(
+            child: Text(
+              tx.waveAndBoard,
+              style: TextStyle(fontSize: 15, color: c.textSoft),
+            ),
           ),
         ] else if (bus != null) ...[
           const SizedBox(height: 12),
-          Row(
-            children: [
-              _Label(
-                bus.live ? tx.liveUpper : tx.scheduleUpper,
-                color: bus.live ? c.live : c.alert,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  bus.live ? tx.makeSign : tx.canVary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, color: c.textSoft),
+          MergeSemantics(
+            child: Row(
+              children: [
+                _Label(
+                  bus.live ? tx.liveUpper : tx.scheduleUpper,
+                  color: bus.live ? c.live : c.scheduled,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    bus.live ? tx.makeSign : tx.canVary,
+                    maxLines: linesFor(context, 1),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, color: c.textSoft),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ],
@@ -856,7 +1272,7 @@ class _Label extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.13),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: rr(8),
     ),
     child: Text(
       text,
@@ -864,7 +1280,12 @@ class _Label extends StatelessWidget {
         fontSize: 11,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.8,
-        color: color,
+        // On its own tint the color loses contrast: the nearest shade that
+        // still reads on it.
+        color: legibleOn(color, [
+          for (final g in BondiColors.of(context).grounds)
+            Color.alphaBlend(color.withValues(alpha: 0.13), g),
+        ]),
       ),
     ),
   );
@@ -907,7 +1328,7 @@ class _TrackBus extends StatelessWidget {
                           height: 4,
                           decoration: BoxDecoration(
                             color: c.separator,
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: rr(2),
                           ),
                         ),
                       ),
@@ -918,7 +1339,7 @@ class _TrackBus extends StatelessWidget {
                           height: 4,
                           decoration: BoxDecoration(
                             color: c.live,
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: rr(2),
                           ),
                         ),
                       ),
@@ -933,7 +1354,7 @@ class _TrackBus extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(color: c.bus, width: 3),
                           ),
-                          child: Icon(
+                          child: BIcon(
                             Icons.north_rounded,
                             size: 14,
                             color: c.bus,
@@ -950,10 +1371,10 @@ class _TrackBus extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(color: c.live, width: 2.5),
                           ),
-                          child: const Icon(
+                          child: BIcon(
                             Icons.directions_bus_rounded,
                             size: 16,
-                            color: Colors.white,
+                            color: BondiColors.onFill(c.bus),
                           ),
                         ),
                       ),
@@ -983,77 +1404,99 @@ class _StepBus extends StatelessWidget {
       children: [
         _Title(
           icon: BadgeLine(t.line, large: true),
+          lead: _lead(f),
           title: last ? tx.getOffAtNext : tx.travelsIn(t.line),
           detail: tx.getOffAt(stopName(t.alighting.name)),
+          then: last ? tx.ringsTheBell : null,
         ),
         const SizedBox(height: 12),
         if (last)
-          Container(
-            key: const ValueKey('trip-get-off'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: c.bus,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.notifications_active_rounded,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    tx.ringsTheBell,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+          // Said in the heading ("¡Bajate en la próxima! … Tocá el timbre").
+          ExcludeSemantics(
+            child: Container(
+              key: const ValueKey('trip-get-off'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(color: c.bus, borderRadius: rr(16)),
+              child: Row(
+                children: [
+                  BIcon(
+                    Icons.notifications_active_rounded,
+                    color: BondiColors.onFill(c.bus),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tx.ringsTheBell,
+                      style: TextStyle(
+                        color: BondiColors.onFill(c.bus),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           )
         else ...[
-          _Figure(
-            missing == null
-                ? distance(t.distanceMeters)
-                : tx.missing(stops(missing + 1)),
-            small:
-                f.progress.metersLeft != null
-                    ? distance(f.progress.metersLeft!)
-                    : null,
-          ),
-          if (missing != null) ...[
-            const SizedBox(height: 10),
-            _StripStops(
-              total: t.stopsIntermediate.length + 1,
-              missing: missing,
+          // Said as one: the stops left and the next one, spoken at each
+          // stop (a blind rider counts them; the driver may not call them).
+          Semantics(
+            liveRegion: true,
+            label: speak(
+              [
+                missing == null
+                    ? distance(t.distanceMeters)
+                    : tx.missingToGetOff(stops(missing + 1)),
+                if (next != null && next.id != t.alighting.id)
+                  tx.nextStopIs(stopName(next.name)),
+              ].join('. '),
             ),
-          ],
-          if (next != null && next.id != t.alighting.id) ...[
-            const SizedBox(height: 8),
-            Row(
-              key: const ValueKey('trip-next'),
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Label(tx.nextUpper, color: c.bus),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    stopName(next.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: c.text,
-                    ),
-                  ),
+                _Figure(
+                  missing == null
+                      ? distance(t.distanceMeters)
+                      : tx.missing(stops(missing + 1)),
+                  small:
+                      f.progress.metersLeft != null
+                          ? distance(f.progress.metersLeft!)
+                          : null,
                 ),
+                if (missing != null) ...[
+                  const SizedBox(height: 10),
+                  _StripStops(
+                    total: t.stopsIntermediate.length + 1,
+                    missing: missing,
+                  ),
+                ],
+                if (next != null && next.id != t.alighting.id) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    key: const ValueKey('trip-next'),
+                    children: [
+                      _Label(tx.nextUpper, color: c.bus),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          stopName(next.name),
+                          maxLines: linesFor(context, 1),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: c.text,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
-          ],
+          ),
         ],
       ],
     );
@@ -1197,42 +1640,53 @@ class _BottomBar extends ConsumerWidget {
           child: Pressable(
             child: Sheet(
               padding: EdgeInsets.zero,
-              radio: BorderRadius.circular(26),
+              radio: rr(26),
               elevated: false,
               child: Material(
                 type: MaterialType.transparency,
-                child: InkWell(
-                  key: const ValueKey('trip-confirm-step'),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    ref.read(appActionsProvider).confirmCurrentStep();
-                  },
-                  child: SizedBox(
-                    height: 52,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.check_rounded,
-                            size: 20,
-                            color: c.textSoft,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: c.text,
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    key: const ValueKey('trip-confirm-step'),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref.read(appActionsProvider).confirmCurrentStep();
+                    },
+                    // At least a 52 dp target; taller when large text takes
+                    // two lines (it was cut: "Ya estoy en l…").
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            BIcon(
+                              Icons.check_rounded,
+                              size: 20,
+                              color: c.textSoft,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                look.caps(text),
+                                semanticsLabel: text,
+                                maxLines: linesFor(context, 1),
+                                overflow: TextOverflow.ellipsis,
+                                style: look.label(
+                                  TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.text,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1308,18 +1762,22 @@ class _ArrivalState extends ConsumerState<_Arrival> {
     final t = Theme.of(context).textTheme;
     final f = widget.f;
     final seconds = f.end?.difference(f.start).inSeconds;
-    final check = Container(
-      width: 72,
-      height: 72,
-      decoration: BoxDecoration(
-        color: c.live.withValues(alpha: 0.14),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(Icons.check_rounded, color: c.live, size: 42),
-    );
+    // In Boleto the ticket gets punched: a round ink stamp, a little askew.
+    final check =
+        look.printed
+            ? const _ArrivalStamp()
+            : Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: c.live.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: BIcon(Icons.check_rounded, color: c.live, size: 42),
+            );
     return Sheet(
       key: const ValueKey('trip-arrival'),
-      radio: BorderRadius.circular(28),
+      radio: rr(28),
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1340,17 +1798,30 @@ class _ArrivalState extends ConsumerState<_Arrival> {
                     ),
           ),
           const SizedBox(height: 16),
-          Text(
-            tx.arrived,
-            textAlign: TextAlign.center,
-            style: t.headlineMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            widget.destination,
-            key: const ValueKey('trip-arrival-destination'),
-            textAlign: TextAlign.center,
-            style: t.titleMedium,
+          // The end, announced (a live region) and a heading.
+          Semantics(
+            header: true,
+            headingLevel: 1,
+            liveRegion: true,
+            label: speak('${tx.arrived} ${widget.destination}'),
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tx.arrived,
+                  textAlign: TextAlign.center,
+                  style: t.headlineMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.destination,
+                  key: const ValueKey('trip-arrival-destination'),
+                  textAlign: TextAlign.center,
+                  style: t.titleMedium,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -1359,11 +1830,16 @@ class _ArrivalState extends ConsumerState<_Arrival> {
             runSpacing: 8,
             children: [
               if (seconds != null)
-                _Fact(Icons.schedule_rounded, duration(seconds)),
+                _Fact(
+                  Icons.schedule_rounded,
+                  duration(seconds),
+                  said: tx.tripTook(duration(seconds)),
+                ),
               if (f.option.walkMeters > 0)
                 _Fact(
                   Icons.directions_walk_rounded,
                   distance(f.option.walkMeters),
+                  said: tx.onFoot(distance(f.option.walkMeters)),
                 ),
               for (final l in f.option.lines) BadgeLine(l),
             ],
@@ -1372,9 +1848,40 @@ class _ArrivalState extends ConsumerState<_Arrival> {
           FilledButton(
             key: const ValueKey('trip-done'),
             onPressed: () => ref.read(appActionsProvider).closeArrival(),
-            child: Text(tx.ready),
+            child: Text(look.caps(tx.ready), semanticsLabel: tx.ready),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Boleto's arrival mark: the round stamp a ticket gets when it is used,
+/// double ring in green ink with the check in the middle.
+class _ArrivalStamp extends StatelessWidget {
+  const _ArrivalStamp();
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = BondiColors.of(context).live;
+    return Transform.rotate(
+      angle: -0.12,
+      child: Container(
+        key: const ValueKey('trip-arrival-stamp'),
+        width: 78,
+        height: 78,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: ink.withValues(alpha: 0.85), width: 2.4),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: ink.withValues(alpha: 0.6), width: 1.2),
+          ),
+          child: BIcon(Icons.check_rounded, color: ink, size: 40),
+        ),
       ),
     );
   }
@@ -1383,29 +1890,36 @@ class _ArrivalState extends ConsumerState<_Arrival> {
 class _Fact extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _Fact(this.icon, this.text);
+
+  /// What the icon means, said: "24 min" alone says nothing.
+  final String said;
+  const _Fact(this.icon, this.text, {required this.said});
 
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
-    return Layer(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      radio: BorderRadius.circular(10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: c.textSoft),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: c.text,
-              fontFeatures: const [FontFeature.tabularFigures()],
+    return Semantics(
+      label: said,
+      excludeSemantics: true,
+      child: Layer(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        radio: rr(10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BIcon(icon, size: 16, color: c.textSoft),
+            const SizedBox(width: 5),
+            Text(
+              text,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: c.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

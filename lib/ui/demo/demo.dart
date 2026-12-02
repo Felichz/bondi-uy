@@ -10,6 +10,8 @@ import '../../contract/providers.dart';
 import '../theme/sheet.dart';
 import '../theme/app_theme.dart';
 import '../texts/texts.dart';
+import '../theme/glyphs.dart';
+import '../theme/look.dart';
 
 /// Height of the demo card on the home screen (logical px).
 final heightCardDemoProvider = StateProvider<double>((_) => 0);
@@ -25,7 +27,7 @@ class DemoCard extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     return Sheet(
       key: const ValueKey('demo-card'),
-      radio: BorderRadius.circular(28),
+      radio: rr(28),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,7 +39,7 @@ class DemoCard extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: c.walk.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: rr(6),
                 ),
                 child: Text(
                   'DEMO',
@@ -99,18 +101,18 @@ class _Destination extends StatelessWidget {
         child: InkWell(
           key: ValueKey('demo-destination-${place.id}'),
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: rr(14),
           child: Ink(
             padding: const EdgeInsets.fromLTRB(10, 9, 14, 9),
             decoration: BoxDecoration(
               color: c.layer,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: rr(14),
               border: Border.all(color: c.layerBorder),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.place_rounded, size: 17, color: c.bus),
+                BIcon(Icons.place_rounded, size: 17, color: c.bus),
                 const SizedBox(width: 6),
                 Text(
                   place.name,

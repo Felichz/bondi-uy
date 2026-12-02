@@ -43,6 +43,18 @@ class MapController extends ChangeNotifier {
   }
 
   void recenter() => _recenter?.call();
+
+  bool _busInView = false;
+
+  /// true if the incoming bus is drawn inside the part of the map not covered
+  /// by panels (then a "see the bus" button has nothing to show).
+  bool get busInView => _busInView;
+
+  void _markBusInView(bool v) {
+    if (_busInView == v) return;
+    _busInView = v;
+    notifyListeners();
+  }
 }
 
 class BondiMap extends StatefulWidget {
@@ -573,6 +585,27 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  /// Tells the controller whether the bus is on screen, out from under the
+  /// panels (after the frame: listeners rebuild other widgets).
+  void _reportBusInView() {
+    final controller = widget.controller;
+    if (controller == null || _size.isEmpty) return;
+    final bus = _vehicles.position('bus');
+    final m = widget.margins;
+    final visible = Rect.fromLTRB(
+      m.left + 16,
+      m.top + 16,
+      _size.width - m.right - 16,
+      _size.height - m.bottom - 16,
+    );
+    final inView =
+        bus != null && visible.contains(_camera.toCanvas(bus, _half));
+    if (inView == controller.busInView) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) controller._markBusInView(inView);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     _painter.family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
@@ -592,6 +625,7 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
             }
           }
         }
+        _reportBusInView();
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onScaleStart: _onStart,

@@ -11,6 +11,8 @@ import '../formats.dart';
 import '../theme/app_theme.dart';
 import '../theme/sheet.dart';
 import '../texts/texts.dart';
+import '../theme/glyphs.dart';
+import '../theme/look.dart';
 
 Future<void> showItinerary(
   BuildContext context,
@@ -41,7 +43,7 @@ class _Itinerary extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: height * 0.78),
         child: Sheet(
           padding: EdgeInsets.zero,
-          radio: BorderRadius.circular(28),
+          radio: rr(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,7 +74,7 @@ class _Itinerary extends StatelessWidget {
                       key: const ValueKey('itinerary-close'),
                       tooltip: tx.close,
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const BIcon(Icons.close_rounded),
                     ),
                   ],
                 ),
@@ -178,7 +180,7 @@ class _ItineraryRow extends StatelessWidget {
                     color: current ? tone : tone.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
+                  child: BIcon(
                     done ? Icons.check_rounded : icon,
                     size: 20,
                     color: current ? Colors.white : tone,
@@ -194,7 +196,7 @@ class _ItineraryRow extends StatelessWidget {
                             done
                                 ? c.textFaint.withValues(alpha: 0.4)
                                 : tone.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: rr(2),
                       ),
                     ),
                   ),
@@ -233,7 +235,7 @@ class _ItineraryRow extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: c.text,
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: rr(6),
                           ),
                           child: Text(
                             tx.nowUpper,

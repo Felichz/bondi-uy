@@ -1,12 +1,19 @@
 // UI root: a persistent map with the current phase's panel on top.
 
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contract/app_state.dart';
 import '../contract/providers.dart';
+import 'accessibility.dart';
 import 'notices.dart';
+import 'platform/storage.dart';
 import 'search/search_screen.dart';
 import 'demo/demo.dart';
 import 'ui_status.dart';
@@ -16,10 +23,12 @@ import 'map/obstacles.dart';
 import 'map/scene.dart';
 import 'map/bondi_map.dart';
 import 'options/options_panel.dart';
-import 'theme/theme_preference.dart';
+import 'settings.dart';
 import 'texts/language_preference.dart';
 import 'texts/texts.dart';
 import 'theme/app_theme.dart';
+import 'theme/look.dart';
+import 'theme/sky.dart';
 import 'trip/trip_panel.dart';
 import 'web/web_frame.dart';
 
@@ -28,29 +37,55 @@ class BondiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // On the web Flutter builds nothing for screen readers until someone
+    // finds a hidden "Enable accessibility" button; the demo turns it on.
+    if (kIsWeb) _webSemantics ??= SemanticsBinding.instance.ensureSemantics();
     final language = ref.watch(languageProvider);
     pinLanguage(language);
+    // The style drawn ("Cielo" resolved to the hour's sky).
+    final skin = ref.watch(resolvedSkinProvider);
+    pinSkin(skin);
+    // High contrast, the phone's or the app's: the inks go to 7:1.
+    final contrast =
+        ref.watch(a11yProvider.select((a) => a.highContrast)) ||
+        (MediaQuery.maybeHighContrastOf(context) ?? false);
+    pinContrast(contrast);
     return MaterialApp(
       title: 'BondiUY',
       debugShowCheckedModeBanner: false,
-      theme: themeBondi(Brightness.light),
-      darkTheme: themeBondi(Brightness.dark),
-      themeMode: ref.watch(preferenceThemeProvider),
+      theme: themeBondi(Brightness.light, skin),
+      darkTheme: themeBondi(Brightness.dark, skin),
+      // A mouse drags to scroll too (on the web, Flutter only scrolls with
+      // the wheel by default: the settings sheet and the options carousel
+      // did not move when dragged).
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        dragDevices: PointerDeviceKind.values.toSet(),
+      ),
+      // The person's light or dark; "Cielo"'s by the hour; the held one's.
+      themeMode: ref.watch(resolvedModeProvider),
       locale:
           language == Language.es
               ? const Locale('es', 'UY')
               : const Locale('en'),
+      // Without these, Flutter's own words (what a screen reader says for a
+      // sheet, a back button, a selected item) stayed in English.
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('es', 'UY'), Locale('en')],
       // Changing language rebuilds everything with the new texts (the
       // logic and its state live outside, in the providers: nothing is lost).
-      home: HomeScreen(key: ValueKey(language)),
+      home: HomeScreen(key: ValueKey((language, skin, contrast))),
       // On the web, on wide screens, inside a phone frame.
       builder: (context, child) {
         final forced = ref.watch(frameForcedProvider);
-        return WebFrame(force: forced != null, child: child!);
+        // The app's accessibility settings, on top of the phone's (inside
+        // the frame: they are the app's, not the page's around it).
+        return WebFrame(force: forced != null, child: A11yScope(child: child!));
       },
     );
   }
 }
+
+SemanticsHandle? _webSemantics;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -63,8 +98,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // The screen may be rebuilt before this runs (the saved style or language
+    // arrives and the app is rearmed): the new one starts it then.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(appActionsProvider).start();
+      if (mounted) ref.read(appActionsProvider).start();
+    });
+    // What the recommendation favors, as the person chose it last time.
+    readPreference(preferenceKey).then((v) {
+      final p = TripPreference.values.where((p) => p.name == v).firstOrNull;
+      if (p != null && mounted) {
+        ref.read(appActionsProvider).choosePreference(p);
+      }
     });
   }
 
@@ -121,26 +165,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: BondiMap(
-                key: const ValueKey('map'),
-                scene: buildScene(status, uiMap),
-                framing: framingOf(status, uiMap),
-                style: c.map,
-                margins: margins,
-                obstacles: ref.watch(mapObstaclesProvider),
-                controller: ref.watch(controllerMapProvider),
-                source: ref.watch(sourceTilesProvider),
-                decodeInIsolate: ref.watch(tilesInIsolateProvider),
-                onTapStop:
-                    status.phase is ExplorePhase
-                        ? ref.read(appActionsProvider).queryStop
-                        : null,
-                onTapMap:
-                    status.stopQueried != null
-                        ? ref.read(appActionsProvider).closeStop
-                        : null,
+              // For a screen reader the map is one picture with a name: what
+              // it says is in the cards and the steps, which are read in
+              // order (a canvas has no order). Its taps (a stop, closing a
+              // stop) stay for the finger.
+              child: Semantics(
+                image: true,
+                label: switch (status.phase) {
+                  ExplorePhase() => tx.mapExplore,
+                  _ => tx.mapTrip,
+                },
+                excludeSemantics: true,
+                child: BondiMap(
+                  key: const ValueKey('map'),
+                  scene: buildScene(status, uiMap),
+                  framing: framingOf(status, uiMap),
+                  style: c.map,
+                  margins: margins,
+                  obstacles: ref.watch(mapObstaclesProvider),
+                  controller: ref.watch(controllerMapProvider),
+                  source: ref.watch(sourceTilesProvider),
+                  decodeInIsolate: ref.watch(tilesInIsolateProvider),
+                  onTapStop:
+                      status.phase is ExplorePhase
+                          ? ref.read(appActionsProvider).queryStop
+                          : null,
+                  onTapMap:
+                      status.stopQueried != null
+                          ? ref.read(appActionsProvider).closeStop
+                          : null,
+                ),
               ),
             ),
+            // Under a sky style, the sky over the top of the map.
+            const Positioned.fill(child: SkyBand()),
             Positioned.fill(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 240),
@@ -172,6 +230,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const Positioned.fill(
                 child: SearchScreen(key: ValueKey('search')),
               ),
+            // Dims the app under the ⚙ sheet (not while a style is held).
+            const Positioned.fill(child: SettingsScrim()),
             const NoticeListener(),
           ],
         ),

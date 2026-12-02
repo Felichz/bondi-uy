@@ -50,6 +50,7 @@ app.*.map.json
 !/assets/data/shapes.geojson
 !/assets/data/stops.geojson
 !/assets/demo/
+!/assets/fonts/
 
 node_modules/
 
@@ -62,3 +63,7 @@ config/dev.json
 
 # Wrangler local state
 .wrangler/
+
+# Live API recordings (scripts/record_buses.mjs)
+recordings/
+videos/

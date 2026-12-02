@@ -19,16 +19,20 @@ String duration(int seconds) {
 String minutes(int m) => m <= 0 ? tx.now : '$m${_nb}min';
 
 String distance(int meters) {
-  if (meters < 1000) {
-    // Rounded to 10 m: GPS precision does not support more.
-    final m = meters < 20 ? meters : (meters / 10).round() * 10;
-    return '$m${_nb}m';
-  }
+  // Rounded to 10 m: GPS precision does not support more. (995 m rounds up
+  // to a kilometer: "1,0 km", never "1000 m".)
+  final rounded = meters < 20 ? meters : (meters / 10).round() * 10;
+  if (rounded < 1000) return '$rounded${_nb}m';
   final km = meters / 1000;
   final text = km < 10 ? km.toStringAsFixed(1) : km.round().toString();
   final decimal = tx.language == Language.es ? text.replaceAll('.', ',') : text;
   return '$decimal${_nb}km';
 }
+
+/// A walk long enough to warn about: from a kilometer (what [distance] already
+/// shows in km), some fifteen minutes for someone who walks slowly. Said in the
+/// caution color and in words, never in color alone.
+bool walkIsLong(int meters) => meters >= 995;
 
 /// Montevideo time (UTC-3, no daylight saving), whatever the phone's
 /// time zone: bus schedules are local.

@@ -1,6 +1,7 @@
 // Secondary flows and edge cases, with the full app.
 
 import 'package:bondi_uy/contract/app_state.dart';
+import 'package:bondi_uy/logic/geo/geo.dart';
 import 'package:bondi_uy/logic/ports.dart';
 import 'package:bondi_uy/ui/ui_status.dart';
 import 'package:flutter/material.dart';
@@ -191,22 +192,85 @@ void main() {
     await a.close();
   });
 
+  // The buttons can be pressed before the world gets there (the demo lets
+  // you press them any time). The test used to check only the step number;
+  // what it did not see: the simulated person kept to their own script
+  // (still walking after "Ya estoy en la parada", still on the bus after "Ya
+  // me bajé"), and after getting off early the walk was drawn as a straight
+  // line across 3 km of blocks. Now, after each button, the person is where
+  // the step says, and the walk left goes by streets from them.
   testWidgets(
     'manual fallback: "Ya estoy en la parada", "Ya subí", "Ya me bajé"',
     (tester) async {
       final a = await Harness.mount(tester, prefix: 'manual', velocity: 1);
       await a.searchSquare();
       await a.tap('start-trip');
+      final legs = (a.phase as TripPhase).option.legs;
+      final stop = (legs[1] as WaitLeg).stop.coordinate;
+      final bus = legs[2] as BusLeg;
+      Coordinate here() => a.world.sample().coordinate;
+
       expect(find.text('Ya estoy en la parada'), findsOneWidget);
       await a.tap('trip-confirm-step');
       expect((a.phase as TripPhase).currentStep, 1);
       expect((a.phase as TripPhase).originAdvance, OriginAdvance.manual);
+      await a.wait(const Duration(seconds: 2));
+      expect(
+        distance(here(), stop),
+        lessThan(30),
+        reason: 'at the stop, as they said',
+      );
+      expect((a.phase as TripPhase).currentStep, 1, reason: 'stays waiting');
+
       expect(find.text('Ya subí al bus'), findsOneWidget);
       await a.tap('trip-confirm-step');
       expect((a.phase as TripPhase).currentStep, 2);
+      // The bus came (the clock went to its arrival) and leaves with them.
+      await a.wait(const Duration(seconds: 40));
+      expect((a.phase as TripPhase).currentStep, 2, reason: 'still riding');
+      final onBoard = here();
+      expect(
+        distance(onBoard, bus.alighting.coordinate),
+        greaterThan(500),
+        reason: 'well before the planned stop',
+      );
+
+      // Gets off right here, before the stop.
       expect(find.text('Ya me bajé'), findsOneWidget);
       await a.tap('trip-confirm-step');
       expect((a.phase as TripPhase).currentStep, 3);
+      await a.wait(const Duration(seconds: 1));
+      var f = a.phase as TripPhase;
+      final route = f.progress.routeRemaining!;
+      expect(
+        distance(route.first, here()),
+        lessThan(20),
+        reason: 'the walk starts where they got off',
+      );
+      // No straight jump: consecutive points are street-close, unlike the
+      // single 3 km segment it was.
+      for (var i = 1; i < route.length; i++) {
+        expect(
+          distance(route[i - 1], route[i]),
+          lessThan(600),
+          reason: 'segment $i of the walk',
+        );
+      }
+      // The meters left are the street way, not a crow's line plus the rest.
+      expect(f.progress.metersLeft, greaterThan(500));
+      await a.capture('walk_after_early_exit');
+
+      // The person does get off and walks that way (not on with the bus).
+      await a.wait(const Duration(seconds: 20));
+      f = a.phase as TripPhase;
+      expect(f.currentStep, 3, reason: 'still walking');
+      final left = f.progress.routeRemaining!;
+      expect(
+        distance(left.first, here()),
+        lessThan(20),
+        reason: 'on the walk drawn',
+      );
+
       expect(find.text('Ya llegué'), findsOneWidget);
       await a.tap('trip-confirm-step');
       expect((a.phase as TripPhase).status, TripStatus.completed);

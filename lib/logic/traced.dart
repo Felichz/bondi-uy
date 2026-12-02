@@ -65,6 +65,18 @@ class TracedActions implements AppActions {
   }
 
   @override
+  void showMoreOptions() {
+    _t('showMoreOptions()');
+    real.showMoreOptions();
+  }
+
+  @override
+  void choosePreference(TripPreference preference) {
+    _t('choosePreference(${preference.name})');
+    real.choosePreference(preference);
+  }
+
+  @override
   void cancelQuery() {
     _t('cancelQuery()');
     real.cancelQuery();

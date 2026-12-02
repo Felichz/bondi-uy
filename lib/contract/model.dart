@@ -235,6 +235,16 @@ enum NoticeOption {
   firstBusMayNotReach,
 }
 
+/// What an option is the pick for, when the options disagree on it: the
+/// one that arrives first, the one with fewer transfers (direct, if none),
+/// the one that walks less. The UI turns them into quick choices.
+enum OptionEdge { arrivesFirst, fewerTransfers, lessWalking }
+
+/// What the person cares about most when choosing a trip; it sets which one
+/// the logic recommends. By default, walking little and changing bus little
+/// (the "grandma test"); arriving sooner is for someone in a hurry.
+enum TripPreference { walkLess, arriveSooner }
+
 @immutable
 class TripOption {
   final String id;
@@ -250,6 +260,10 @@ class TripOption {
   final BusArrival? nextBus;
   final NoticeOption? notice;
 
+  /// Criteria on which this option beats the others. Empty when there is
+  /// nothing to choose: one option is the best on every criterion.
+  final List<OptionEdge> edges;
+
   // ignore: prefer_const_constructors_in_immutables
   TripOption({
     required this.id,
@@ -262,6 +276,7 @@ class TripOption {
     required this.legs,
     this.nextBus,
     this.notice,
+    this.edges = const [],
   }) : assert(legs.isNotEmpty, 'option without legs'),
        assert(_validSequence(legs), 'invalid leg sequence');
 
@@ -288,20 +303,53 @@ class TripOption {
     legs: legs,
     nextBus: bus,
     notice: notice ?? this.notice,
+    edges: edges,
   );
 
-  TripOption withRecommended(bool value) => TripOption(
+  /// The same trip boarding [delay] later (the first bus that can still be
+  /// caught comes after the planned one): it arrives that much later.
+  TripOption withDelay(Duration delay) => TripOption(
+    id: id,
+    durationSeconds: durationSeconds + delay.inSeconds,
+    exit: exit,
+    arrival: arrival.add(delay),
+    walkMeters: walkMeters,
+    transfers: transfers,
+    recommended: recommended,
+    legs: legs,
+    nextBus: nextBus,
+    notice: notice,
+    edges: edges,
+  );
+
+  TripOption withEdges(List<OptionEdge> value) => TripOption(
     id: id,
     durationSeconds: durationSeconds,
     exit: exit,
     arrival: arrival,
     walkMeters: walkMeters,
     transfers: transfers,
-    recommended: value,
+    recommended: recommended,
     legs: legs,
     nextBus: nextBus,
     notice: notice,
+    edges: value,
   );
+
+  TripOption withRecommended(bool value, {List<OptionEdge>? edges}) =>
+      TripOption(
+        id: id,
+        durationSeconds: durationSeconds,
+        exit: exit,
+        arrival: arrival,
+        walkMeters: walkMeters,
+        transfers: transfers,
+        recommended: value,
+        legs: legs,
+        nextBus: nextBus,
+        notice: notice,
+        edges: edges ?? this.edges,
+      );
 
   /// Invariant: every bus is preceded by its wait at the same stop.
   static bool _validSequence(List<Leg> legs) {
@@ -329,6 +377,7 @@ class TripOption {
       other.recommended == recommended &&
       other.nextBus == nextBus &&
       other.notice == notice &&
+      listEquals(other.edges, edges) &&
       listEquals(other.legs, legs);
 
   @override

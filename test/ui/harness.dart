@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bondi_uy/ui/accessibility.dart';
 import 'package:bondi_uy/contract/app_state.dart';
 import 'package:bondi_uy/contract/providers.dart';
 import 'package:bondi_uy/contract/traces.dart';
@@ -29,6 +30,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bondi_uy/ui/theme/look.dart';
+import 'package:bondi_uy/ui/theme/sky.dart';
 
 import '../logic/fixture.dart';
 
@@ -100,6 +103,40 @@ Future<void> loadSources() async {
     );
     await icons.load();
   }
+  // The Boleto style's letters (assets/fonts), so its screenshots read.
+  for (final (family, files) in [
+    ('Barlow', ['Regular', 'Medium', 'SemiBold']),
+    ('Barlow Condensed', ['Medium', 'SemiBold', 'Bold']),
+    ('IBM Plex Mono', ['Medium', 'SemiBold']),
+  ]) {
+    final loader = FontLoader(family);
+    final stem = family.replaceAll(' ', '');
+    for (final w in files) {
+      loader.addFont(
+        Future.value(
+          ByteData.sublistView(
+            File('assets/fonts/$stem-$w.ttf').readAsBytesSync(),
+          ),
+        ),
+      );
+    }
+    await loader.load();
+  }
+  // The skies' title letters (one file each).
+  for (final (family, file) in [
+    ('Fraunces', 'Fraunces'),
+    ('Newsreader', 'Newsreader'),
+    ('Bricolage Grotesque', 'BricolageGrotesque'),
+    ('DM Serif Display', 'DMSerifDisplay-Regular'),
+    ('Young Serif', 'YoungSerif-Regular'),
+  ]) {
+    final loader = FontLoader(family)..addFont(
+      Future.value(
+        ByteData.sublistView(File('assets/fonts/$file.ttf').readAsBytesSync()),
+      ),
+    );
+    await loader.load();
+  }
 }
 
 class Harness {
@@ -132,11 +169,16 @@ class Harness {
     LocationSource Function(LocationSource real)? wrapLocation,
     bool withoutAnimations = false,
     bool dark = false,
+    Skin skin = Skin.rambla,
     bool demo = false,
     Language language = Language.es,
+    // Where the user is, for plans that do not start at [originFixture].
+    Coordinate? origin,
     // The web presentation around it (true: the "inside" view), with the
     // calls between parts reported.
     bool? frame,
+    // The app's accessibility settings (Settings, Accessibility).
+    A11ySettings a11y = A11ySettings.standard,
   }) async {
     await loadSources();
     if (withoutAnimations) {
@@ -157,7 +199,7 @@ class Harness {
     final traces = frame == null ? null : AnnotatedTraces();
     final world = SimulatedWorld(
       catalog: catalog,
-      positionInitial: demo ? houseDemo : originFixture,
+      positionInitial: demo ? houseDemo : origin ?? originFixture,
       p: SimulationParams(velocity: velocity, waitMin: 60),
       nowSimulated: DateTime(2026, 9, 28, 18),
       elapsed: () => harness._elapsed,
@@ -185,6 +227,7 @@ class Harness {
                 pollBus: Duration(milliseconds: (10000 / velocity).round()),
               ),
               onStartTrip: (o) => world.traverse(o, plan.shapesOf(o.id)),
+              onConfirmStep: world.confirmStep,
               onFinishTrip: world.stop,
             );
     final container = ProviderContainer(
@@ -201,6 +244,15 @@ class Harness {
         tilesInIsolateProvider.overrideWithValue(false),
         languageProvider.overrideWith(
           (_) => LanguagePreference(initial: language, persist: false),
+        ),
+        // "Cielo" follows the simulated clock.
+        skyClockProvider.overrideWithValue(world.now),
+        skyTickProvider.overrideWith((_) => const Stream.empty()),
+        a11yProvider.overrideWith(
+          (_) => A11yPreference(initial: a11y, persist: false),
+        ),
+        skinProvider.overrideWith(
+          (_) => SkinPreference(persist: false)..pin(skin),
         ),
         preferenceThemeProvider.overrideWith(
           (_) =>

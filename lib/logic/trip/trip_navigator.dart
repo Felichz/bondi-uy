@@ -85,6 +85,12 @@ class TripNavigator {
   LocationSample? _previous;
   ProgressStep _progress = ProgressStep.empty;
 
+  /// The walk after getting off before the planned stop (see [confirmStep]):
+  /// what is left of the bus route on foot, then the planned walk. Null
+  /// while the trip goes as planned.
+  List<Coordinate>? _walkAfterEarlyExit;
+  List<Coordinate>? get walkAfterEarlyExit => _walkAfterEarlyExit;
+
   TripNavigator(this.option, {this.rules = const NavigationRules()})
     : _lines = [
         for (final t in option.legs)
@@ -109,6 +115,7 @@ class TripNavigator {
   /// Manual advance ("Ya subí" and "Ya llegué": "I got on", "I arrived").
   NavigationStatus confirmStep() {
     if (_completed) return status;
+    _earlyExit();
     _goTo(_step + 1);
     if (_previous != null && !_completed) {
       _progress = _measure(_previous!);
@@ -271,6 +278,30 @@ class TripNavigator {
     final leg = option.legs[_step];
     if (leg is WalkLeg && distance(c, leg.end) <= 10) return 1;
     return rules.confirmations;
+  }
+
+  /// "I got off" while the last reading is still on the bus route, well
+  /// before the planned stop: the person got off early. The walk that follows
+  /// was planned from that stop; from here, a way on foot by streets is the
+  /// rest of the bus route up to it, then that walk. It becomes the step's
+  /// line, so the map, the meters and the minutes go by streets (before, a
+  /// straight segment joined the person to the planned walk, across blocks:
+  /// 3 km in the demo).
+  void _earlyExit() {
+    final at = _previous?.coordinate;
+    final leg = option.legs[_step];
+    if (at == null || leg is! BusLeg || _step + 1 >= option.legs.length) {
+      return;
+    }
+    final next = option.legs[_step + 1];
+    if (next is! WalkLeg) return;
+    final line = _lines[_step]!;
+    final p = line.project(at, from: math.max(0, _routePrevious - 100));
+    if (p.distanceLateral > rules.corridorBus) return;
+    if (line.long - p.route <= 2 * rules.alightingRadius) return;
+    final path = [...line.leg(p.route, line.long), ...next.geometry];
+    _lines[_step + 1] = Polyline(path);
+    _walkAfterEarlyExit = path;
   }
 
   void _goTo(int step) {

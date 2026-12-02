@@ -51,6 +51,18 @@ class AppController extends StateNotifier<AppState> implements AppActions {
   /// On arrival at the destination (if not given, [onFinishTrip] is used).
   final void Function()? onArrive;
 
+  /// The person confirmed by hand that step [from] is done (now on [to]).
+  /// [walkEarly]: they said they got off before the planned stop, and walk
+  /// from there along it (the rest of the bus route, then the planned walk).
+  /// The demo's simulated world follows them.
+  final void Function(
+    TripOption option,
+    int from,
+    int to,
+    List<Coordinate>? walkEarly,
+  )?
+  onConfirmStep;
+
   /// Reports calls to the core pieces (the web demo shows them).
   final Traces? traces;
 
@@ -65,6 +77,7 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     this.onStartTrip,
     this.onFinishTrip,
     this.onArrive,
+    this.onConfirmStep,
     this.traces,
     DemoControl? demo,
     AppState? statusInitial,
@@ -89,6 +102,10 @@ class AppController extends StateNotifier<AppState> implements AppActions {
   int _secNotice = 0;
 
   final Map<String, PlannedTrip> _planned = {};
+
+  /// What the planner returned for the current search, to rank it again if
+  /// the preference changes.
+  List<PlannedTrip>? _raw;
   final Map<String, BusTracker> _optionTrackers = {};
   Timer? _timerOptions;
   String? _optionFocused;
@@ -340,6 +357,7 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     final seq = ++_secSearch;
     _stopOptions();
     _planned.clear();
+    _raw = null;
     state = state.copyWith(
       search: b.withoutQuery(),
       cleanStopQueried: true,
@@ -351,23 +369,15 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     );
     _closeStopInternal();
 
-    final List<PlannedTrip> trips;
+    final OptionsRanking ranking;
     try {
       final raw = await _planner.plan(
         origin: origin,
         destination: destination,
         exit: _now(),
       );
-      trips = sortAndRecommend(raw, _now());
-      traces?.emit(
-        Piece.controller,
-        Piece.recommender,
-        'sortAndRecommend(${raw.length} trips)',
-        result:
-            trips.isEmpty
-                ? 'no options'
-                : '${trips.length} options, one recommended',
-      );
+      _raw = raw;
+      ranking = _rank(raw);
     } catch (_) {
       if (!mounted || seq != _secSearch) return;
       state = state.copyWith(
@@ -381,22 +391,122 @@ class AppController extends StateNotifier<AppState> implements AppActions {
       return;
     }
     if (!mounted || seq != _secSearch || state.phase is! OptionsPhase) return;
-    for (final v in trips) {
+    _showRanking(ranking, origin: origin, destination: destination);
+    if (ranking.main.isNotEmpty) unawaited(_optionEtas(seq));
+  }
+
+  OptionsRanking _rank(List<PlannedTrip> raw) {
+    final r = rankOptions(raw, _now(), preference: state.preference);
+    traces?.emit(
+      Piece.controller,
+      Piece.recommender,
+      'rankOptions(${raw.length} trips, ${state.preference.name})',
+      result:
+          r.main.isEmpty
+              ? 'no options'
+              : '${r.main.length} options, one recommended, '
+                  '${r.more.length} more',
+    );
+    return r;
+  }
+
+  void _showRanking(
+    OptionsRanking r, {
+    required Coordinate? origin,
+    required Coordinate? destination,
+  }) {
+    _planned.clear();
+    for (final v in [...r.main, ...r.more]) {
       _planned[v.option.id] = v;
     }
+    TripOption bare(PlannedTrip v) =>
+        v.option.withNextBus(null, notice: noticeOfOption(v.option));
     state = state.copyWith(
       phase: OptionsPhase(
         status:
-            trips.isEmpty ? OptionsStatus.withoutResults : OptionsStatus.ready,
+            r.main.isEmpty ? OptionsStatus.withoutResults : OptionsStatus.ready,
         origin: origin,
         destination: destination,
-        options: [
-          for (final v in trips)
-            v.option.withNextBus(null, notice: noticeOfOption(v.option)),
-        ],
+        options: [for (final v in r.main) bare(v)],
+        more: [for (final v in r.more) bare(v)],
       ),
     );
-    if (trips.isNotEmpty) unawaited(_optionEtas(seq));
+  }
+
+  /// [o] with the first bus that can still be caught: if it comes later than
+  /// the plan had it, the trip arrives that much later (never earlier: the
+  /// rest of the plan keeps its timetable).
+  TripOption _withCatchable(TripOption o, BusInPath? bus) {
+    final arrival =
+        bus == null
+            ? null
+            : BusArrival(
+              line: bus.line,
+              minutes: bus.minutes,
+              live: bus.live,
+              position: bus.position,
+            );
+    var out = o.withNextBus(
+      arrival,
+      notice:
+          noticeOfOption(o, next: arrival) ??
+          (arrival == null || !arrival.live
+              ? NoticeOption.withoutLiveDataFirstBus
+              : null),
+    );
+    final base = _planned[o.id]?.option;
+    if (bus == null || base == null) return out;
+    final late = _now()
+        .add(Duration(minutes: bus.minutes))
+        .difference(base.exit.add(plannedBoarding(base)));
+    final target = late.inSeconds > 60 ? base.arrival.add(late) : base.arrival;
+    final shift = target.difference(out.arrival);
+    if (shift != Duration.zero) out = out.withDelay(shift);
+    return out;
+  }
+
+  /// What each option is the pick for, again (a later bus can change who
+  /// arrives first). The ones from "Ver más" are never a pick.
+  List<TripOption> _withEdges(
+    List<TripOption> options,
+    List<TripOption> extra,
+  ) {
+    final main = [
+      for (final o in options)
+        if (!extra.any((x) => x.id == o.id)) o,
+    ];
+    final edges = edgesOf(main);
+    return [for (final o in options) o.withEdges(edges[o.id] ?? const [])];
+  }
+
+  /// Options that joined from "Ver más" (they never count as a pick).
+  final Set<String> _fromMore = {};
+
+  @override
+  void showMoreOptions() {
+    final f = state.phase;
+    if (f is! OptionsPhase || f.more.isEmpty) return;
+    _fromMore.addAll(f.more.map((o) => o.id));
+    state = state.copyWith(
+      phase: f.copyWith(options: [...f.options, ...f.more], more: const []),
+    );
+    unawaited(_optionEtas(_secSearch));
+  }
+
+  @override
+  void choosePreference(TripPreference preference) {
+    if (preference == state.preference) return;
+    state = state.copyWith(preference: preference);
+    final f = state.phase;
+    final raw = _raw;
+    if (f is! OptionsPhase || raw == null || f.status != OptionsStatus.ready) {
+      return;
+    }
+    final seq = ++_secSearch;
+    _stopOptions();
+    _fromMore.clear();
+    _showRanking(_rank(raw), origin: f.origin, destination: f.destination);
+    unawaited(_optionEtas(seq));
   }
 
   /// Requests ETAs for the boarding stop of each option's first bus.
@@ -429,34 +539,27 @@ class AppController extends StateNotifier<AppState> implements AppActions {
         continue;
       }
       final seg = _trackerOption(o.id);
-      final bus = (await seg)?.choose(list, retain: false);
-      _traceChoice(list, bus);
-      final arrival =
-          bus == null
-              ? null
-              : BusArrival(
-                line: bus.line,
-                minutes: bus.minutes,
-                live: bus.live,
-                position: bus.position,
-              );
-      options.add(
-        o.withNextBus(
-          arrival,
-          notice:
-              noticeOfOption(o, next: arrival) ??
-              (arrival == null || !arrival.live
-                  ? NoticeOption.withoutLiveDataFirstBus
-                  : null),
-        ),
+      final bus = (await seg)?.choose(
+        list,
+        retain: false,
+        catchableFrom: minutesToFirstBus(o),
       );
+      _traceChoice(list, bus);
+      options.add(_withCatchable(o, bus));
       if (bus != null && bus.position != null) {
         _setOptionBus(o.id, bus);
       }
     }
     final f = state.phase;
     if (!mounted || seq != _secSearch || f is! OptionsPhase) return;
-    state = state.copyWith(phase: f.copyWith(options: options));
+    state = state.copyWith(
+      phase: f.copyWith(
+        options: _withEdges(options, [
+          for (final o in options)
+            if (_fromMore.contains(o.id)) o,
+        ]),
+      ),
+    );
   }
 
   void _setOptionBus(String id, BusInPath bus) {
@@ -523,7 +626,11 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     if (!mounted || seq != _secSearch || _optionFocused != idOption) return;
     // In the preview nobody waits at the stop: the bus that passed makes room
     // for the next one.
-    final chosen = seg?.choose(list, retain: false);
+    final chosen = seg?.choose(
+      list,
+      retain: false,
+      catchableFrom: minutesToFirstBus(v.option),
+    );
     _traceChoice(list, chosen);
     final f = state.phase;
     if (f is! OptionsPhase) return;
@@ -536,23 +643,23 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     final options = [
       for (final o in f.options)
         if (o.id == idOption && chosen != null)
-          o.withNextBus(
-            BusArrival(
-              line: chosen.line,
-              minutes: chosen.minutes,
-              live: chosen.live,
-              position: chosen.position,
-            ),
-          )
+          _withCatchable(o, chosen)
         else
           o,
     ];
     state = state.copyWith(
-      phase: f.copyWith(options: options, liveBuses: buses),
+      phase: f.copyWith(
+        options: _withEdges(options, [
+          for (final o in options)
+            if (_fromMore.contains(o.id)) o,
+        ]),
+        liveBuses: buses,
+      ),
     );
   }
 
   void _stopOptions() {
+    _fromMore.clear();
     _timerOptions?.cancel();
     _timerOptions = null;
     _optionFocused = null;
@@ -610,7 +717,16 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     final f = state.phase;
     if (f is! TripPhase || f.status != TripStatus.inProgress || _nav == null)
       return;
+    final early = _nav!.walkAfterEarlyExit;
+    final from = f.currentStep;
     final r = _nav!.confirmStep();
+    final path = _nav!.walkAfterEarlyExit;
+    onConfirmStep?.call(
+      f.option,
+      from,
+      r.completed ? f.totalSteps : r.step,
+      path != null && !identical(path, early) ? path : null,
+    );
     var fresh = f.copyWith(
       currentStep: r.step,
       progress: r.progress,
@@ -750,12 +866,22 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     // Keeps the bus that arrived only if the user is waiting for it at the
     // stop; while walking toward it, one that already passed is of no use.
     final waiting = f.currentLeg is WaitLeg;
+    // While walking to the stop, the bus that matters is the first one you
+    // can still catch (the same rule as when choosing the option): one that
+    // passes before you get there is not your bus.
+    final leg = f.currentLeg;
+    double? catchable;
+    if (leg is WalkLeg && leg.towardStop != null && leg.distanceMeters > 0) {
+      final left = f.progress.metersLeft ?? leg.distanceMeters;
+      catchable = left * leg.durationSeconds / leg.distanceMeters / 60;
+    }
     final bus = seg.choose(
       list,
       retain: waiting,
       // While waiting, progress is the distance to the stop.
       userAtTheStop: waiting && (f.progress.metersLeft ?? 99) <= 15,
       user: f.user,
+      catchableFrom: catchable,
     );
     _traceChoice(list, bus);
     state = state.copyWith(

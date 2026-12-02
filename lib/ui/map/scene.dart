@@ -4,6 +4,8 @@
 // widget only knows how to paint scenes; this way each phase of the flow has a
 // predictable, testable map without rendering.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../../contract/app_state.dart';
@@ -170,6 +172,10 @@ class MarkerBus extends MapMarker {
 
   /// Minutes left until it arrives (for the edge indicator).
   final int minutes;
+
+  /// Meters to the stop, only when live: a scheduled bus has no real
+  /// position, and no distance is made up for it.
+  final int? meters;
   final double? heading;
 
   /// The stop it is heading to: its movement prediction does not go past it.
@@ -181,6 +187,7 @@ class MarkerBus extends MapMarker {
     required this.line,
     required this.live,
     this.minutes = 0,
+    this.meters,
     this.heading,
     this.limit,
     this.path,
@@ -193,6 +200,7 @@ class MarkerBus extends MapMarker {
     line: line,
     live: live,
     minutes: minutes,
+    meters: meters,
     heading: heading ?? this.heading,
     limit: limit,
     path: path,
@@ -251,11 +259,24 @@ class MarkerStopQueried extends MapMarker {
   MarkerStopQueried movedTo(Coordinate c, {double? heading}) => this;
 }
 
-/// Small label over a leg of the option ("🚶 4 min", "D1").
+/// Small label over a leg of the option ("🚶 4 min", "D1"), halfway along it.
 class MarkerLeg extends MapMarker {
   final bool walk;
   final String text;
-  const MarkerLeg(super.coordinate, {required this.walk, required this.text});
+
+  /// A long walk (see [walkIsLong]): its label is drawn in the caution color.
+  final bool long;
+
+  /// Other places along the leg, best first, for when the middle is taken
+  /// (by its stops, the destination, another label).
+  final List<Coordinate> fallbacks;
+  const MarkerLeg(
+    super.coordinate, {
+    required this.walk,
+    required this.text,
+    this.long = false,
+    this.fallbacks = const [],
+  });
 
   @override
   MarkerLeg movedTo(Coordinate c, {double? heading}) => this;
@@ -494,6 +515,7 @@ MarkerBus _markerBus(BusInPath bus, {Coordinate? stop}) => MarkerBus(
   line: bus.line,
   live: bus.live,
   minutes: bus.minutes,
+  meters: bus.live ? bus.metersUntilStop : null,
   heading: bus.heading,
   limit: stop,
   path: bus.path ?? bus.approximation,
@@ -603,17 +625,32 @@ void _drawOption(
   if (!inTrip) {
     for (final t in o.legs) {
       switch (t) {
-        case WalkLeg(:final geometry, :final durationSeconds):
+        case WalkLeg(
+          :final geometry,
+          :final durationSeconds,
+          :final distanceMeters,
+        ):
           if (durationSeconds < 90) continue;
+          // On the map, how far: the map is about distances (the card says
+          // how long).
           marks.add(
             MarkerLeg(
-              _middle(geometry),
+              _along(geometry, 0.5),
               walk: true,
-              text: '${(durationSeconds / 60).round()} min',
+              text: distance(distanceMeters),
+              long: walkIsLong(distanceMeters),
+              fallbacks: _fallbacks(geometry),
             ),
           );
         case BusLeg(:final geometry, :final line):
-          marks.add(MarkerLeg(_middle(geometry), walk: false, text: line));
+          marks.add(
+            MarkerLeg(
+              _along(geometry, 0.5),
+              walk: false,
+              text: line,
+              fallbacks: _fallbacks(geometry),
+            ),
+          );
         case WaitLeg():
           break;
       }
@@ -750,8 +787,41 @@ Coordinate _end(TripOption o) => switch (o.legs.last) {
   WaitLeg(:final stop) => stop.coordinate,
 };
 
-/// Point halfway along a polyline (by vertex count, enough to place a label).
-Coordinate _middle(List<Coordinate> g) => g[g.length ~/ 2];
+/// The point at [fraction] of a polyline's length. By distance, not by
+/// vertex count: a route's vertices bunch up on its curves, and its
+/// "middle vertex" can fall right on its last stop.
+Coordinate _along(List<Coordinate> g, double fraction) {
+  if (g.length < 2) return g.first;
+  // In degrees, corrected for latitude: only proportions matter here.
+  double span(Coordinate a, Coordinate b) {
+    final k = math.cos(a.lat * math.pi / 180);
+    final dx = (b.lng - a.lng) * k, dy = b.lat - a.lat;
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  var total = 0.0;
+  for (var i = 0; i + 1 < g.length; i++) {
+    total += span(g[i], g[i + 1]);
+  }
+  var rest = total * fraction;
+  for (var i = 0; i + 1 < g.length; i++) {
+    final step = span(g[i], g[i + 1]);
+    if (step > 0 && rest <= step) {
+      final t = rest / step;
+      return Coordinate(
+        g[i].lat + (g[i + 1].lat - g[i].lat) * t,
+        g[i].lng + (g[i + 1].lng - g[i].lng) * t,
+      );
+    }
+    rest -= step;
+  }
+  return g.last;
+}
+
+/// Where else along a leg its label can go, nearest to the middle first.
+List<Coordinate> _fallbacks(List<Coordinate> g) => [
+  for (final f in const [0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) _along(g, f),
+];
 
 /// Stop names are long ("Bv Gral Artigas - Lord Ponsomby"): in a balloon
 /// they get trimmed.

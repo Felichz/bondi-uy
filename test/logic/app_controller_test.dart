@@ -4,6 +4,7 @@ import 'package:bondi_uy/contract/app_state.dart';
 import 'package:bondi_uy/logic/app_controller.dart';
 import 'package:bondi_uy/logic/ports.dart';
 import 'package:bondi_uy/logic/simulation/recording.dart';
+import 'package:bondi_uy/logic/trip/recommender.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -177,9 +178,12 @@ void main() {
           (o) => o.lines.isNotEmpty,
         );
         final wait = option.legs.whereType<WaitLeg>().first;
+        // A bus that can still be caught after the walk to the stop.
+        final catchable =
+            (option.legs.first as WalkLeg).durationSeconds ~/ 60 + 4;
         arrivals.answer = [
           StopArrival(
-            BusArrival(line: wait.line, minutes: 4, live: true),
+            BusArrival(line: wait.line, minutes: catchable, live: true),
             vehicle: '1',
           ),
         ];
@@ -188,7 +192,7 @@ void main() {
         f.elapse(const Duration(seconds: 1));
         expect(arrivals.requests, contains(wait.stop.id));
         var trip = c.state.phase as TripPhase;
-        expect(trip.busExpected?.minutes, 4);
+        expect(trip.busExpected?.minutes, catchable);
         // Confirm manually until on board the bus.
         while ((c.state.phase as TripPhase).currentLeg is! BusLeg) {
           c.confirmCurrentStep();
@@ -212,6 +216,123 @@ void main() {
       });
     },
   );
+
+  // docs/prioridades-visuales.md, decisions of 2026-11-30.
+  group('options', () {
+    AppController searched(FakeAsync f) {
+      final c = create()..start();
+      f.flushMicrotasks();
+      c.choosePlace(SearchField.destination, _square);
+      c.searchTrips();
+      f.flushMicrotasks();
+      return c;
+    }
+
+    test('only the ones that gain something are cards; "Ver más" adds the '
+        'rest', () {
+      fakeAsync((f) {
+        final c = searched(f);
+        var phase = c.state.phase as OptionsPhase;
+        // The D1 beats every other option of this plan on everything.
+        expect(phase.options.map((o) => o.lines), [
+          ['D1'],
+        ]);
+        expect(phase.more, isNotEmpty);
+        final total = phase.options.length + phase.more.length;
+        c.showMoreOptions();
+        f.flushMicrotasks();
+        phase = c.state.phase as OptionsPhase;
+        expect(phase.options, hasLength(total));
+        expect(phase.more, isEmpty);
+        expect(phase.options.where((o) => o.recommended), hasLength(1));
+        expect(phase.options.first.recommended, isTrue);
+        expect(
+          phase.options.skip(1).expand((o) => o.edges),
+          isEmpty,
+          reason: 'what was behind "Ver más" is never a pick',
+        );
+        c.dispose();
+      });
+    });
+
+    test('a bus you cannot catch gives way to the next one, and the trip '
+        'arrives that much later', () {
+      fakeAsync((f) {
+        final c = searched(f);
+        final base = (c.state.phase as OptionsPhase).options.first;
+        final walk = minutesToFirstBus(base);
+        expect(walk, greaterThan(2), reason: 'there is a walk to the stop');
+        final line = base.firstBus!.line;
+        arrivals.answer = [
+          StopArrival(
+            BusArrival(line: line, minutes: 1, live: false),
+            vehicle: 'a',
+          ),
+          StopArrival(
+            BusArrival(line: line, minutes: 30, live: false),
+            vehicle: 'b',
+          ),
+        ];
+        c.focusOption(base.id);
+        f.flushMicrotasks();
+        final o = (c.state.phase as OptionsPhase).options.first;
+        expect(o.nextBus?.minutes, 30, reason: 'the one in 1 min is gone');
+        final now = DateTime(2026, 9, 28, 18);
+        final late = now
+            .add(const Duration(minutes: 30))
+            .difference(base.exit.add(plannedBoarding(base)));
+        expect(
+          o.arrival,
+          late.inSeconds > 60 ? base.arrival.add(late) : base.arrival,
+        );
+        expect(o.arrival.isBefore(base.arrival), isFalse);
+        c.dispose();
+      });
+    });
+
+    test('walking to the stop, the bus shown is one you can still catch', () {
+      // Seen in the web videos: "Apurate: el D1 llega antes" for a bus in
+      // 1 min with 3 min still to walk. That one is gone; the next one is
+      // the bus.
+      fakeAsync((f) {
+        final c = searched(f);
+        final option = (c.state.phase as OptionsPhase).options.first;
+        final walk = option.legs.first as WalkLeg;
+        expect(walk.durationSeconds, greaterThan(120));
+        final line = option.firstBus!.line;
+        arrivals.answer = [
+          StopArrival(
+            BusArrival(line: line, minutes: 1, live: false),
+            vehicle: 'gone',
+          ),
+          StopArrival(
+            BusArrival(line: line, minutes: 20, live: false),
+            vehicle: 'yours',
+          ),
+        ];
+        c.startTrip(option.id);
+        f.elapse(const Duration(seconds: 1));
+        final trip = c.state.phase as TripPhase;
+        expect(trip.currentLeg, isA<WalkLeg>());
+        expect(trip.busExpected?.minutes, 20);
+        c.dispose();
+      });
+    });
+
+    test('the preference is kept and ranks again', () {
+      fakeAsync((f) {
+        final c = searched(f);
+        expect(c.state.preference, TripPreference.walkLess);
+        c.choosePreference(TripPreference.arriveSooner);
+        f.flushMicrotasks();
+        expect(c.state.preference, TripPreference.arriveSooner);
+        final phase = c.state.phase as OptionsPhase;
+        expect(phase.status, OptionsStatus.ready);
+        expect(phase.options.where((o) => o.recommended), hasLength(1));
+        c.dispose();
+      });
+    });
+  });
 
   test('queried stop: sorted arrivals and close', () {
     fakeAsync((f) {

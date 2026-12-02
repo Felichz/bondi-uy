@@ -30,9 +30,9 @@ class LanguagePreference extends StateNotifier<Language> {
     if (saved != null && mounted) state = saved;
   }
 
-  void alternate() {
-    state = state == Language.es ? Language.en : Language.es;
-    if (persist) savePreference('idioma', state.name);
+  void choose(Language i) {
+    state = i;
+    if (persist) savePreference('idioma', i.name);
   }
 
   void pin(Language i) => state = i;

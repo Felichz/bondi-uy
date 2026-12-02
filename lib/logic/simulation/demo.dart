@@ -148,6 +148,8 @@ AppController createControllerDemo({
     config: config,
     traces: t,
     onStartTrip: (o) => world.traverse(o, plan.shapesOf(o.id)),
+    // A step confirmed by hand: the simulated person does it too.
+    onConfirmStep: world.confirmStep,
     // Arrived: stays at the destination while "¡Llegaste!" is shown.
     onArrive: world.stop,
     // Finished (closed the arrival or gave up): goes back home, where the

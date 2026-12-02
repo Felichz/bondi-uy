@@ -10,9 +10,23 @@ renderer (vector tiles, smoothing, continuous zoom). Floating on top are opaque 
 barely perceptible gradient, a rim that catches light at the top, and a long, clean
 shadow: depth without sacrificing contrast.
 
-Theme: automatic (follows the system) with a manual light / dark option, from the
-round button on the home screen. The preference is saved on the
-phone.
+Light or dark: automatic (follows the system) with a manual option, in the ⚙ settings sheet
+(home screen and options). The preference is saved on the phone.
+
+This file describes the **Rambla** style. The app has other styles, chosen in the same sheet:
+**Boleto** (the paper bus ticket: cream paper, ink, condensed print letters, stamps, pictogram
+icons) and five **skies** (Atardecer, Bruma, Pocitos, Jacarandá, Lluvia: Rambla's shapes under
+a sky band, with one title letter each), plus **Cielo**, which draws the sky of the hour. Every
+style has a light and a dark version (Atardecer's dark is Crepúsculo, Bruma's Madrugada, Pocitos's
+Noche, Lluvia's Tormenta); the settings sheet shows them side by side, light left and dark right. A
+style changes letters, corners, icons, map and touch, not only colors; each color keeps its role in
+all of them. See [docs/temas.md](docs/temas.md).
+
+Every ink that writes text is kept at 4.5:1 on every background of its style (7:1 with high
+contrast), and every screen holds at 200% text. The sheet's **Accessibility** section adds to the
+phone's settings (text size, bold, high contrast, reduce motion) and sets how the trip's alerts
+reach you (vibration, a warning 2 or 3 stops before yours). See
+[docs/accesibilidad.md](docs/accesibilidad.md).
 
 ## Material: sheets (`lib/ui/theme/sheet.dart`)
 
@@ -34,7 +48,10 @@ and dropped; contrast between the UI and the text wins).
 
 ## Color (`lib/ui/theme/app_theme.dart`, `lib/ui/map/map_style.dart`)
 
-Only the trip is saturated; everything else stays in the background.
+Only the trip is saturated; everything else stays in the background. **Each color means one
+thing, everywhere** (decision of 2026-11-30), so a glance is enough: green is live or what you
+gain, slate is an estimate (per schedule), amber is only "careful", red is only the line,
+blue is you and your walk.
 
 | Role | Light | Dark |
 |---|---|---|
@@ -43,12 +60,19 @@ Only the trip is saturated; everything else stays in the background.
 | Main action (button) | ink `#111318` | white `#F2F4F7` |
 | Walking / your location | `#2563EB` | `#6B9BFF` |
 | Bus / line | `#E0412F` | `#FF6A55` |
-| Live | `#0B8A5C` | `#36D08F` |
-| Schedule / alert | `#B86E00` | `#F2A93B` |
+| Live / what you gain | `#0B8A5C` | `#36D08F` |
+| Per schedule (an estimate) | slate `#5A6B82` | `#A3B0C2` |
+| Careful (long walk, tight race, may not catch it) | amber `#A55A00` on `#FFF1DC` | `#F2A93B` on `#3B3022` |
 | Map: land / water / green | `#F4F3EF` / `#C9DFF0` / `#DDEBD3` | `#181B21` / `#0E2233` / `#1B2721` |
 
 Color is never the only signal: live carries a pulsing dot and the word "en vivo" ("live");
-schedule says "horario" ("scheduled").
+schedule a clock and the word "horario" ("scheduled"); careful says what it is in words ("Caminata
+larga", "apurate").
+
+A **long walk** is one from a kilometer (`walkIsLong`, what already reads "1,0 km"): some fifteen
+minutes for someone who walks slowly. On the option card the walking reads in amber and bold with a
+warning glyph ("⚠ 1,2 km a pie"); a walk leg of a kilometer or more has its label on the map
+ringed and written in amber.
 
 ## Typography
 
@@ -67,7 +91,7 @@ spaced small caps.
   green dashes that advance toward the stop.
 - Vector markers: your location (blue dot with white ring, a pulsing halo and a soft
   beam toward where you're walking), the incoming bus (red disc with a green ring
-  when live / amber when scheduled, and a heading arrow), you on top of the
+  when live / slate when scheduled, and a heading arrow), you on top of the
   bus (line badge with blue ring), boarding stop (red ring, ↑ arrow)
   and alighting stop (ink ring, ↓ arrow; red fill when it is "get off at this one"),
   destination pin. The arrows of the active stop float outward, in sync.
@@ -81,7 +105,8 @@ spaced small caps.
   below or at the sides; if they don't fit without covering something, secondary ones are hidden. In the
   preview, leg chips ("🚶 5 min", the line) when there is room.
 - Edge indicators: sheet pills with a pointer toward what is out of view.
-  - The incoming bus: "🚌 D1 · 5 min" (green when live, amber when scheduled).
+  - The incoming bus: "🚌 D1 · 5 min · 2,4 km" (green when live, slate when scheduled, which
+    has no position and so no distance).
   - Your target: "➤ Tu parada · 260 m" (the arrow turns toward it); on the bus, only if
     you moved the map.
   - If they coincide, they are offset along the edge so they don't overlap.
@@ -107,6 +132,9 @@ spaced small caps.
     position, not decoration).
   - If you move the map, a "volver a centrar" ("re-center") button appears; during the trip, the camera returns
     on its own after 12 s without touching it, and always when changing step.
+  - With a bus coming, "Ver el bus" ("See the bus") switches the camera to follow it, but only
+    while the bus is out of sight (off screen or under a panel); once it is in view the button
+    goes away. Following the bus, "Verme a mí" ("See me") is always there to come back.
   - Transitions between steps: the camera travels toward the new framing while chasing the user (who keeps
     moving), smoothing the jumps of the target (e.g. when the height of the card changes); on arrival it
     locks in without a jolt. While waiting, the framing already includes the start of the bus
@@ -122,17 +150,44 @@ spaced small caps.
 - **Start**: "¿A dónde vas?" ("Where are you going?") pill at the top; round buttons to re-center and
   theme at the bottom right; stop sheet when one is tapped (with its bubble on the map).
 - **Search**: solid full screen, rounded fields, "Mi ubicación" ("My location") in blue.
-- **Options**: origin → destination header; sheet whose height adjusts to the content (the map frames
-  just above it). Each option fills the sheet, with no frame: large duration + "18:01 – 18:33" + a
-  Recomendado ("Recommended") stamp; a **leg bar** proportional to the duration (walks
-  as chips with 🚶 and minutes, buses in red with the line); the
-  live bus ("● El D1 pasa en 6 min" — "The D1 passes in 6 min"); where you board, how much you walk and the
-  transfers. Below, "‹ • • • ›" (arrows for those who don't discover the swipe) and "Empezar viaje"
-  ("Start trip") in ink, 58 dp, with a soft shadow.
+- **Options** (2026-11-30, from `docs/prioridades-visuales.md`: what is read first is the reason
+  to choose each option, told in words). Origin → destination header, with a ⚙ button for the
+  **preference** ("¿Qué preferís? Caminar poco / Llegar antes", two large choices in a sheet,
+  saved on the phone; walking little is the default). Sheet whose height adjusts to the content.
+  - **Quick choices** when the options win on different criteria: one button per reason
+    ("⚡ Llegar antes", "🚌 Directo", "🚶 Caminar menos"), 46 dp, filled with the inner-layer color
+    and a visible rim even when not chosen; the one whose card is on screen fills with ink.
+  - **One card per reason to choose** (the logic keeps the rest behind "Ver N más", an outlined
+    button beside the pager; the carousel then starts on the first of them). Each card, top to
+    bottom, every block keeping its height so swiping compares in place (the headline and cost
+    blocks are as tall as the longest card of that trip needs, so no empty line is kept and the
+    panel is shorter when no card has a second line):
+    1. "✦ Recomendado" (green word) on the recommended one;
+    2. **the headline**, 19.5 sp w700, up to two lines: what it gains with the comparison inside
+       ("Caminás 260 m en lugar de 1,4 km"), or for the recommended one what it is best at ("Es
+       la que menos caminás: 180 m, sin cambiar de ómnibus");
+    3. what it costs, 15 sp soft, after "pero" ("pero cambiás de ómnibus una vez y llegás 6 min
+       más tarde (08:55)"), at most two costs if short; on the recommended one, its weak point,
+       including the price of the card behind "Caminar menos" ("pero hay una donde caminás 580 m
+       y llega 5 min más tarde");
+    4. the route as glyphs (🚶 › [148] › [546] › 🚶) and when the first bus you can catch passes
+       ("● Pasa en 3 min", green live / slate scheduled);
+    5. small: "Llegás 09:23 · 53 min · 180 m a pie" (a long walk in amber with ⚠) and where you
+       board.
+  Below, "‹ • • ›" and "Empezar viaje" ("Start trip") in ink, 58 dp, with a soft shadow. On the
+  map, walk legs are labeled in meters ("🚶 900 m"); a leg's label goes halfway along it, or
+  elsewhere along it or beside it if that is taken.
 - **Trip**: step card at the top — "Paso 2 de 4" ("Step 2 of 4") and "Llegás
   18:33" ("You arrive 18:33"), a strip of steps (the current one fills with its progress), instruction,
   a large figure and what is specific to each step:
-  - walking: circular progress, when your bus passes or what comes next;
+  - walking: circular progress and, with a bus coming, **the race drawn**: one track with your
+    stop in the middle (red ring, as on the map), you on the left (blue dot, blue dots to the stop)
+    and the bus on the right (its line badge, green ring when live, red stroke to the stop), each
+    as far as the seconds it still needs; positions glide in 0.7 s. Under it, "🚶 Vos llegás en 3
+    min" in blue and "● Pasa en 5 min" (green live / slate with a clock when scheduled). When the
+    bus would win, your side turns amber with a running figure: "Vos llegás en 6 min: apurate".
+    How far the bus is goes on the map: the edge pill reads "D1 · 5 min · 2,4 km", the distance
+    only when live;
   - waiting: "Llega en 2 min · a 930 m" ("Arrives in 2 min · 930 m away"), a hint with the bus approaching
     your stop, EN VIVO / HORARIO label;
   - on the bus: "Faltan 12 paradas" ("12 stops left"), a strip of stops (the passed ones, where you are going,

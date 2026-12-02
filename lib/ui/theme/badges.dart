@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'look.dart';
 import '../texts/texts.dart';
+import 'glyphs.dart';
 
 /// Bus line badge: same shape as the map badge.
 class BadgeLine extends StatelessWidget {
@@ -25,25 +27,30 @@ class BadgeLine extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: c.bus,
-          borderRadius: BorderRadius.circular(large ? 12 : 8),
+          // Boleto: a printed route number, square-cut.
+          borderRadius: BorderRadius.circular(
+            look.radius(large ? 12 : 8) * (look.printed ? 0.5 : 1),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            BIcon(
               Icons.directions_bus_rounded,
               size: size + 2,
-              color: Colors.white,
+              color: BondiColors.onFill(c.bus),
             ),
             SizedBox(width: large ? 5 : 3),
             Text(
               line,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: size,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                height: 1.1,
+              style: look.numbers(
+                TextStyle(
+                  color: BondiColors.onFill(c.bus),
+                  fontSize: size,
+                  fontWeight: look.printed ? FontWeight.w600 : FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  height: 1.1,
+                ),
               ),
             ),
           ],

@@ -19,6 +19,17 @@ Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-user
   <img src="docs/readme/02-trip-light.webp" width="100%" alt="BondiUY, three phone screenshots. From the map to your stop. The demo replays trips recorded from the real network, so it needs no GPS and no server. 1, Pick where you’re going. 2, Choose a trip. 3, Ride, and get off at the right stop.">
 </picture>
 
+## Accessibility
+
+With a screen reader on, each step of the trip is one heading that is read out when it changes; the bus minutes, the
+stops left and the arrival are live regions, and street abbreviations are said in full ("Rbla" as "Rambla"). Every
+text color is kept at 4.5:1 or more on every background of all seven styles, light and dark, and the layout holds at
+200% text. `test/ui/a11y_test.dart` walks the whole trip in four style and text-size combinations and fails on an
+unnamed control, a target under 48 dp, low contrast or a cut line. Settings has an Accessibility
+section on top of the phone's own: text size, bold, high contrast (7:1), reduce motion, vibration, and
+a warning 2 or 3 stops before yours. What was done and what is left:
+[docs/accesibilidad.md](docs/accesibilidad.md); the research behind it: [docs/a11y-investigacion.md](docs/a11y-investigacion.md).
+
 ## Architecture
 
 ```

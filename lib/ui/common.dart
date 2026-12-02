@@ -13,6 +13,8 @@ import 'map/obstacles.dart';
 import 'theme/app_theme.dart';
 import 'theme/sheet.dart';
 import 'texts/texts.dart';
+import 'theme/glyphs.dart';
+import 'theme/look.dart';
 
 /// Floating button to re-center the map when the user has moved it.
 class RecenterButton extends ConsumerWidget {
@@ -27,16 +29,24 @@ class RecenterButton extends ConsumerWidget {
       builder:
           (context, _) => MapObstacle(
             active: ctl.free,
-            child: AnimatedScale(
-              scale: ctl.free ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutBack,
-              child: SheetButton(
-                key: const ValueKey('button-recenter'),
-                icon: Icons.my_location_rounded,
-                label: tx.recenterMap,
-                color: c.walk,
-                onTap: ctl.recenter,
+            // Hidden (shrunk to nothing) it is not there for a screen reader
+            // or a finger either.
+            child: ExcludeSemantics(
+              excluding: !ctl.free,
+              child: IgnorePointer(
+                ignoring: !ctl.free,
+                child: AnimatedScale(
+                  scale: ctl.free ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutBack,
+                  child: SheetButton(
+                    key: const ValueKey('button-recenter'),
+                    icon: Icons.my_location_rounded,
+                    label: tx.recenterMap,
+                    color: c.walk,
+                    onTap: ctl.recenter,
+                  ),
+                ),
               ),
             ),
           ),
@@ -44,8 +54,8 @@ class RecenterButton extends ConsumerWidget {
   }
 }
 
-/// On a trip, with a bus coming: switches the camera between following you and
-/// following the bus. Its label says what tapping it does ("See the bus" / "See me").
+/// On a trip, with a bus coming and out of sight: switches the camera between
+/// following you and following the bus. Its label says what tapping it does ("See the bus" / "See me").
 class TripCameraButton extends ConsumerWidget {
   const TripCameraButton({super.key});
 
@@ -60,6 +70,18 @@ class TripCameraButton extends ConsumerWidget {
       ),
     );
     final showBus = ref.watch(showBusProvider);
+    final map = ref.watch(controllerMapProvider);
+    return ListenableBuilder(
+      listenable: map,
+      // "See the bus" only when it is not already in sight; "see me" (back
+      // from following it) always.
+      builder:
+          (context, _) =>
+              _build(context, ref, can && (showBus || !map.busInView), showBus),
+    );
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref, bool can, bool showBus) {
     final c = BondiColors.of(context);
     final icon =
         showBus
@@ -70,6 +92,13 @@ class TripCameraButton extends ConsumerWidget {
       active: can,
       child: _cameraButton(context, ref, can, showBus, c, icon, text),
     );
+  }
+
+  void _toggle(WidgetRef ref, bool showBus) {
+    HapticFeedback.selectionClick();
+    // The framing key changes: the map goes to the chosen one even if it was
+    // moved by hand.
+    ref.read(showBusProvider.notifier).state = !showBus;
   }
 
   Widget _cameraButton(
@@ -88,44 +117,52 @@ class TripCameraButton extends ConsumerWidget {
       curve: Curves.easeOutBack,
       child: IgnorePointer(
         ignoring: !can,
-        child: Semantics(
-          button: true,
-          label: text,
-          excludeSemantics: true,
-          child: Pressable(
-            child: Sheet(
-              padding: EdgeInsets.zero,
-              radio: BorderRadius.circular(26),
-              elevated: false,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  key: const ValueKey('button-camera'),
-                  customBorder: const StadiumBorder(),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    // The framing key changes: the map goes to the chosen one
-                    // even if it was moved by hand.
-                    ref.read(showBusProvider.notifier).state = !showBus;
-                  },
-                  child: SizedBox(
-                    height: 52,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(icon, size: 22, color: showBus ? c.walk : c.bus),
-                          const SizedBox(width: 8),
-                          Text(
-                            text,
-                            style: TextStyle(
-                              color: c.text,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+        child: ExcludeSemantics(
+          excluding: !can,
+          child: Semantics(
+            button: true,
+            label: text,
+            // The child's tap is excluded with its words: the action is given
+            // here, or a screen reader could not press it.
+            onTap: () => _toggle(ref, showBus),
+            excludeSemantics: true,
+            child: Pressable(
+              child: Sheet(
+                padding: EdgeInsets.zero,
+                radio: rr(26),
+                elevated: false,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    key: const ValueKey('button-camera'),
+                    customBorder: const StadiumBorder(),
+                    onTap: () => _toggle(ref, showBus),
+                    child: SizedBox(
+                      height: 52,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            BIcon(
+                              icon,
+                              size: 22,
+                              color: showBus ? c.walk : c.bus,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Text(
+                              look.caps(text),
+                              semanticsLabel: text,
+                              style: look.label(
+                                TextStyle(
+                                  color: c.text,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -158,7 +195,7 @@ class SheetHandle extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8, bottom: 4),
       decoration: BoxDecoration(
         color: BondiColors.of(context).textFaint.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: rr(2),
       ),
     ),
   );
@@ -232,3 +269,15 @@ String capitalize(String s) {
 
 /// Street abbreviations that are not acronyms ("AV", "BV").
 const _abbreviations = {'av', 'bv', 'dr', 'gral', 'pte', 'cno', 'ing', 'sta'};
+
+/// The person asked for large text (system font size above ~130 %, up to
+/// 200 % on Android 14). Lines that are cut short with "…" at normal size
+/// wrap instead: a stop name or a button cut in half says nothing (WCAG 1.4.4).
+bool largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 13;
+
+/// [normal] lines at normal size; enough for any name with large text.
+/// (Not null: with an ellipsis and no line limit, Flutter still cuts the
+/// text at its first line.)
+int linesFor(BuildContext context, int normal) =>
+    largeText(context) ? 6 : normal;

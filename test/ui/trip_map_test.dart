@@ -11,6 +11,8 @@ import 'package:bondi_uy/contract/app_state.dart';
 import 'package:bondi_uy/ui/common.dart';
 import 'package:bondi_uy/ui/ui_status.dart';
 import 'package:bondi_uy/ui/formats.dart';
+import 'package:bondi_uy/ui/theme/app_theme.dart';
+import 'package:bondi_uy/ui/theme/look.dart';
 import 'package:bondi_uy/ui/map/scene_painter.dart';
 import 'package:bondi_uy/ui/map/projection.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +49,47 @@ void main() {
       final bus = _map.busOnScreen;
       if (bus != null && !_inView(a, bus)) {
         expect(_map.busInBorder, startsWith(line), reason: 'bus indicator');
+      }
+      final expected = f.busExpected;
+      if (expected == null) continue;
+      // First, whether you make it; then the race drawn, with how far you
+      // still are and when the bus passes.
+      final verdict = tester.widget<Text>(
+        find.byKey(const ValueKey('trip-verdict')),
+      );
+      final race =
+          tester.widget<Text>(find.byKey(const ValueKey('trip-race'))).data!;
+      final left = (f.progress.metersLeft ?? t.distanceMeters);
+      expect(race, startsWith(distance(left)), reason: 'how far you are');
+      final eta =
+          tester
+              .widget<Text>(find.byKey(const ValueKey('trip-incoming-bus-eta')))
+              .data;
+      expect(eta, startsWith('Pasa '), reason: 'the bus time');
+      // The verdict follows the two times: amber exactly when the bus is
+      // there first or it is tight, never just a color.
+      // In the minutes shown: "3 min" against "Pasa en 5 min" is 2 to spare.
+      final spare = expected.minutes - (secondsWalking(left) / 60).round();
+      // The inks as painted: made legible on the sheet (contrast_test).
+      final c = BondiColors.forSkin(Skin.rambla, Brightness.light);
+      if (spare >= 2) {
+        expect(verdict.data, startsWith('Llegás con ${minutes(spare)}'));
+        expect(verdict.style!.color, expected.live ? c.live : c.text);
+      } else {
+        expect(
+          verdict.data,
+          anyOf(startsWith('Apurate'), startsWith('Llegás justo')),
+        );
+        expect(verdict.style!.color, c.alert);
+      }
+      // The edge indicator also says how far it is, only when live.
+      final meters = expected.metersUntilStop;
+      if (_map.busInBorder != null && expected.minutes > 0) {
+        if (expected.live && meters != null) {
+          expect(_map.busInBorder, endsWith(distance(meters)));
+        } else {
+          expect(_map.busInBorder, isNot(endsWith('m')));
+        }
       }
     }
     expect(_map.balloonsPlaced, contains('Subís al $line'));

@@ -173,11 +173,17 @@ class BusTracker {
   /// right away. If the bus has already left the stop, [usuarioEnLaParada]
   /// (the user stayed) and it is already far from [usuario], the user has lost
   /// it: it stops being reported.
+  ///
+  /// With [catchableFrom] (minutes the user needs to reach the stop, while
+  /// looking at options), a bus that passes sooner cannot be caught: it is
+  /// skipped, and the next one that can is chosen (half a minute of margin,
+  /// as in `noticeOfOption`).
   BusInPath? choose(
     List<StopArrival> arrivals, {
     bool retain = true,
     bool userAtTheStop = false,
     Coordinate? user,
+    double? catchableFrom,
   }) {
     final candidates = [
       for (final l in arrivals)
@@ -187,6 +193,11 @@ class BusTracker {
     for (final l in candidates) {
       final bus = _build(l);
       if (bus != null) useful.add((l, bus));
+    }
+    if (catchableFrom != null) {
+      useful.removeWhere((e) => e.$2.minutes + 0.5 < catchableFrom);
+      // The one we followed can no longer be caught: not "arrived", gone.
+      if (!useful.any((e) => e.$1.vehicle == _vehicle)) _vehicle = null;
     }
 
     // 1) The same vehicle we were following.

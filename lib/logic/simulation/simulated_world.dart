@@ -125,8 +125,48 @@ class SimulatedWorld {
       routes[t.id] = await _routeOf(t, shapes[t.id]);
     }
     final from = sample().coordinate;
+    _routes = routes;
     _script = _Script.build(this, option, routes, now(), from);
   }
+
+  Map<String, RouteLine?> _routes = const {};
+
+  /// The person said in the app that step [from] is done, maybe before the
+  /// world got there (the demo lets them press the buttons whenever). The
+  /// world follows them, so what the app shows and where the person is stay
+  /// one thing:
+  /// - got off the bus early ([walkEarly]): they get off right here, stay a
+  ///   few seconds, walk that way and go on with the rest of the trip;
+  /// - any other step: the clock jumps to the moment the person finishes it
+  ///   (reaches the stop, the bus arrives, gets off at the stop), as if that
+  ///   time had passed. Never backwards.
+  void confirmStep(
+    TripOption option,
+    int from,
+    int to,
+    List<Coordinate>? walkEarly,
+  ) {
+    final g = _script;
+    if (g == null) return;
+    if (walkEarly != null) {
+      _script = _Script.build(
+        this,
+        option,
+        _routes,
+        now(),
+        sample().coordinate,
+        fromLeg: to,
+        walkFirst: walkEarly,
+      );
+      return;
+    }
+    final end = from < g.legEnds.length ? g.legEnds[from] : null;
+    if (end != null && end.isAfter(now())) _jumpTo(end);
+  }
+
+  /// Moves the clock to [t] (forward): buses and the person are where they
+  /// would be then.
+  void _jumpTo(DateTime t) => _anchor(() => _anchorSim = t);
 
   void stop() {
     final g = _script;
@@ -337,17 +377,24 @@ class _Segment {
 
 class _Script {
   final List<_Segment> segments;
-  _Script(this.segments);
+
+  /// When the person finishes each leg (by leg index; legs before the one the
+  /// script starts from are null).
+  final List<DateTime?> legEnds;
+  _Script(this.segments, this.legEnds);
 
   static _Script build(
     SimulatedWorld m,
     TripOption o,
     Map<String, RouteLine?> routes,
     DateTime start,
-    Coordinate from,
-  ) {
+    Coordinate from, {
+    int fromLeg = 0,
+    List<Coordinate>? walkFirst,
+  }) {
     final p = m.p;
     final segs = <_Segment>[];
+    final ends = List<DateTime?>.filled(o.legs.length, null);
     var t = start;
     var here = from;
     Duration seg(double s) => Duration(microseconds: (s * 1e6).round());
@@ -427,9 +474,13 @@ class _Script {
     // The vehicle the user takes on the next boarding.
     (_Service, int)? vehicle;
 
-    for (var i = 0; i < o.legs.length; i++) {
+    for (var i = fromLeg; i < o.legs.length; i++) {
       final leg = o.legs[i];
       switch (leg) {
+        case WalkLeg() when i == fromLeg && walkFirst != null:
+          // Just off the bus, early: a few seconds still, then this way.
+          still(t.add(p.alighting));
+          walkBy(walkFirst);
         case WalkLeg(:final geometry):
           walkBy(geometry);
         case WaitLeg(:final stop):
@@ -510,12 +561,13 @@ class _Script {
           here = s.shape.pointAt(recAlighting);
           getOff(i, alighting.coordinate);
       }
+      ends[i] = t;
     }
     if (segs.isEmpty) {
       final c = here;
       segs.add(_Segment(t, t, (_) => _Position(c, 0)));
     }
-    return _Script(segs);
+    return _Script(segs, ends);
   }
 
   _Position position(DateTime t) {

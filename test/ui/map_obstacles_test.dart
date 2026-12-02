@@ -15,6 +15,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 
 void main() {
+  // Closing the whole app: the controls unmount before the registry is
+  // disposed, and report their leaving one frame later. Found driving the
+  // app on the emulator (integration_test/trips_video_test.dart).
+  testWidgets('a control leaving as the app closes does not fail', (
+    tester,
+  ) async {
+    MapObstacles? registry;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Consumer(
+            builder: (context, ref, _) {
+              registry = ref.watch(mapObstaclesProvider);
+              return const MapObstacle(child: SizedBox(width: 40, height: 40));
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(registry!.rects, hasLength(1));
+    // The scope (and its registry) goes in the same frame as the control.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   // A phone's browser: short, once its bars are taken out.
   for (final size in const [Size(393, 725), Size(360, 640)]) {
     testWidgets(

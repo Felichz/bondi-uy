@@ -10,8 +10,10 @@ import '../../contract/app_state.dart';
 import '../../contract/providers.dart';
 import '../ui_status.dart';
 import '../theme/app_theme.dart';
+import '../spoken.dart';
 import '../theme/sheet.dart';
 import '../texts/texts.dart';
+import '../theme/glyphs.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -136,7 +138,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           key: const ValueKey('search-back'),
                           tooltip: tx.back,
                           onPressed: _close,
-                          icon: const Icon(Icons.arrow_back_rounded),
+                          icon: const BIcon(Icons.arrow_back_rounded),
                         ),
                       ),
                       Expanded(
@@ -196,7 +198,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                     actions.swapOriginAndDestination();
                                     _synchronizeTexts();
                                   },
-                          icon: const Icon(Icons.swap_vert_rounded),
+                          icon: const BIcon(Icons.swap_vert_rounded),
                         ),
                       ),
                     ],
@@ -217,6 +219,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
+                      // Said once the places come, without moving the focus
+                      // from the field.
+                      if (queryOfEast &&
+                          b.statusSuggestions == SuggestionsStatus.ready &&
+                          b.suggestions.isNotEmpty)
+                        Semantics(
+                          liveRegion: true,
+                          label: tx.placesFound(b.suggestions.length),
+                          // A node with no size is dropped from the tree.
+                          child: const SizedBox(height: 1),
+                        ),
                       if (offerMyLocation)
                         _SuggestionRow(
                           keyId: 'suggestion-my-location',
@@ -237,10 +250,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       if (queryOfEast &&
                           b.statusSuggestions == SuggestionsStatus.ready &&
                           b.suggestions.isEmpty)
-                        _Message(tx.placeNotFound),
+                        _Message(tx.placeNotFound, said: true),
                       if (queryOfEast &&
                           b.statusSuggestions == SuggestionsStatus.error)
-                        _Message(tx.errorSearchPlaces),
+                        _Message(tx.errorSearchPlaces, said: true),
                       if (!queryOfEast || b.query.trim().length < 2)
                         _Message(tx.helpSearch, soft: true),
                     ],
@@ -295,7 +308,7 @@ class _Field extends StatelessWidget {
             ),
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: Icon(
+              prefixIcon: BIcon(
                 isMyLocation ? Icons.my_location_rounded : icon,
                 color: isMyLocation ? c.walk : c.textSoft,
               ),
@@ -309,7 +322,7 @@ class _Field extends StatelessWidget {
                       ? null
                       : IconButton(
                         tooltip: tx.clear,
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const BIcon(Icons.close_rounded),
                         onPressed: onClean,
                       ),
             ),
@@ -338,6 +351,16 @@ class _SuggestionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
+    return Semantics(
+      button: true,
+      label: speak(detail == null ? title : '$title. $detail'),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: _row(c),
+    );
+  }
+
+  Widget _row(BondiColors c) {
     return InkWell(
       key: ValueKey(keyId),
       onTap: onTap,
@@ -352,7 +375,7 @@ class _SuggestionRow extends StatelessWidget {
                 color: c.surface,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: colorIcon ?? c.textSoft, size: 22),
+              child: BIcon(icon, color: colorIcon ?? c.textSoft, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -385,19 +408,26 @@ class _SuggestionRow extends StatelessWidget {
 class _Message extends StatelessWidget {
   final String text;
   final bool soft;
-  const _Message(this.text, {this.soft = false});
+
+  /// Read out when it appears (no places, an error): the focus stays in the
+  /// field.
+  final bool said;
+  const _Message(this.text, {this.soft = false, this.said = false});
 
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 15,
-          color: soft ? c.textFaint : c.text,
-          height: 1.4,
+      child: Semantics(
+        liveRegion: said,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 15,
+            color: soft ? c.textFaint : c.text,
+            height: 1.4,
+          ),
         ),
       ),
     );

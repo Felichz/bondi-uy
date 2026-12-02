@@ -51,13 +51,9 @@ abstract class Texts {
   // --- home ---------------------------------------------------------------
   String get whereAreYouGoing;
   String get seeTrips;
-  String themeLabel(String name);
   String get themeAutomatic;
   String get themeLight;
   String get themeDark;
-  String get themeNoticeAutomatic;
-  String get themeNoticeLight;
-  String get themeNoticeDark;
   String get locationOff;
   String get locationWithoutPermission;
   String get locationNotFound;
@@ -68,13 +64,13 @@ abstract class Texts {
   String stopWithoutNext(String lines);
   String get live;
   String get schedule;
-  String get languageLabel;
 
   // --- search -------------------------------------------------------------
   String get fromField;
   String get swap;
   String get clear;
   String get placeNotFound;
+  String placesFound(int n);
   String get errorSearchPlaces;
   String get helpSearch;
 
@@ -91,14 +87,84 @@ abstract class Texts {
   String get previousOption;
   String get nextOption;
   String boardIn(String stop);
-  String walk(String dist);
-  String transfers(int n);
   String get recommended;
+
+  /// Quick choices between options that win on different criteria.
+  String get chooseBy;
+  String get edgeArrivesFirst;
+  String get edgeDirect;
+  String get edgeFewerTransfers;
+  String get edgeLessWalking;
+
+  /// "1,4 km a pie".
+  String onFoot(String dist);
+  String seeMoreOptions(int n);
+  String get preferenceTitle;
+  String get settingsTitle;
+  String get settingsStyle;
+  String get settingsMode;
+  String get settingsLanguage;
+  String get settingsA11y;
+  String get a11yIntro;
+  String get a11yTextSize;
+  String get a11yTextPhone;
+  String get a11yTextLarge;
+  String get a11yTextLarger;
+  String get a11yTextSizeDetail;
+  String get a11yBold;
+  String get a11yBoldDetail;
+  String get a11yContrast;
+  String get a11yContrastDetail;
+  String get a11yMotion;
+  String get a11yMotionDetail;
+  String get a11yVibrate;
+  String get a11yVibrateDetail;
+  String get a11yWarn;
+  String get a11yWarnDetail;
+  String stopsBefore(int n);
+  String noticeGetOffIn(int n);
+  String get about;
+  String minutesSpoken(int n);
+  String arrivesAbout(String min);
+  String nextStopIs(String name);
+  String get understood;
+  String tripTook(String time);
+  String get mapExplore;
+  String get mapTrip;
+  String get skinPreviewHint;
+
+  /// A style's name and what it is like, by its id (`Skin.name`).
+  String skinName(String id);
+  String skinDetail(String id);
+  String get preferWalkLess;
+  String get preferWalkLessDetail;
+  String get preferArriveSooner;
+  String get preferArriveSoonerDetail;
+
+  // --- The story of each option (options/option_story.dart) ---
+  String storyWalkInstead(String walk, String instead);
+  String get storyDirect;
+  String storyFewerChanges(int n, int instead);
+  String storyEarlier(String min, String time);
+  String storyArrive(String time);
+  String recLeastWalk(String walk);
+  String recFirst(String time);
+  String withoutChanging(String phrase);
+  String costWalkInstead(String walk, String instead);
+  String costWalk(String walk);
+  String costChanges(int n, int instead);
+  String costLater(String min, String time);
+  String costOtherEarlier(String min);
+  String costOtherWalks(String distance, String? later);
+
+  /// "pero A y B" / "but A and B".
+  String but(Iterable<String> costs);
+
   String barLegs(List<String> lines);
   String get allOnFoot;
-  String passesMaybeNotArrive(String line, String min);
-  String passesIn(String line, String min);
-  String wouldPassIn(String line, String min);
+  // The bus phrases take the minutes as a number: "in 0 min" is not a
+  // duration but "now", and each language says it its own way.
+  String passesMaybeNotArrive(String line, int min);
   String exitsWithoutData(String time);
 
   // --- trip ----------------------------------------------------------------
@@ -112,13 +178,15 @@ abstract class Texts {
   String get walksToTheStop;
   String walking(String time);
   String afterWait(String line);
-  String passesQuickly(String min);
-  String passesInShort(String min, {required bool live});
+  String verdictSpare(String min);
+  String get verdictTight;
+  String verdictLate(String line);
+  String passesInShort(int min, {required bool live});
   String get arrivedYourBus;
   String get arriving;
   String arrivesIn(String min);
   String toDistance(String dist);
-  String inApprox(String min);
+  String inApprox(int min);
   String get perSchedule;
   String get withoutDataBus;
   String wait(String line);
@@ -271,19 +339,11 @@ class SpanishTexts extends Texts {
   @override
   String get seeTrips => 'Ver viajes';
   @override
-  String themeLabel(String name) => 'Tema $name. Tocá para cambiar';
-  @override
   String get themeAutomatic => 'automático';
   @override
   String get themeLight => 'claro';
   @override
   String get themeDark => 'oscuro';
-  @override
-  String get themeNoticeAutomatic => 'Tema automático (como tu teléfono)';
-  @override
-  String get themeNoticeLight => 'Tema claro';
-  @override
-  String get themeNoticeDark => 'Tema oscuro';
   @override
   String get locationOff =>
       'Tu ubicación está apagada. Activala para saber dónde estás.';
@@ -308,8 +368,6 @@ class SpanishTexts extends Texts {
   String get live => 'en vivo';
   @override
   String get schedule => 'horario';
-  @override
-  String get languageLabel => 'Idioma: español. Tocá para cambiar a inglés';
 
   @override
   String get fromField => 'Desde';
@@ -317,6 +375,9 @@ class SpanishTexts extends Texts {
   String get swap => 'Intercambiar origen y destino';
   @override
   String get clear => 'Borrar';
+  @override
+  String placesFound(int n) =>
+      n == 1 ? '1 lugar encontrado' : '$n lugares encontrados';
   @override
   String get placeNotFound =>
       'No encontramos ese lugar en Montevideo. Probá con una calle y número, o un lugar conocido.';
@@ -352,24 +413,196 @@ class SpanishTexts extends Texts {
   @override
   String boardIn(String stop) => 'Subís en $stop';
   @override
-  String walk(String dist) => 'caminás $dist';
-  @override
-  String transfers(int n) => n == 1 ? '1 trasbordo' : '$n trasbordos';
-  @override
   String get recommended => 'Recomendado';
+  @override
+  String get chooseBy => 'Elegir por';
+  @override
+  String get edgeArrivesFirst => 'Llegar antes';
+  @override
+  String get edgeDirect => 'Directo';
+  @override
+  String get edgeFewerTransfers => 'Menos trasbordos';
+  @override
+  String get edgeLessWalking => 'Caminar menos';
+  @override
+  String seeMoreOptions(int n) => n == 1 ? 'Ver 1 más' : 'Ver $n más';
+  @override
+  String get preferenceTitle => '¿Qué preferís?';
+  @override
+  String get settingsTitle => 'Ajustes';
+  @override
+  String get settingsStyle => 'Estilo';
+  @override
+  String get settingsMode => 'Claro u oscuro';
+  @override
+  String get settingsLanguage => 'Idioma';
+  @override
+  String get settingsA11y => 'Accesibilidad';
+  @override
+  String get a11yIntro =>
+      'Se suma a lo que ya tengas en los ajustes del teléfono: lo que pide el teléfono se mantiene.';
+  @override
+  String get a11yTextSize => 'Tamaño del texto';
+  @override
+  String get a11yTextPhone => 'Como el teléfono';
+  @override
+  String get a11yTextLarge => 'Grande';
+  @override
+  String get a11yTextLarger => 'Más grande';
+  @override
+  String get a11yTextSizeDetail =>
+      'Sobre el tamaño del teléfono, hasta el doble del normal.';
+  @override
+  String get a11yBold => 'Texto en negrita';
+  @override
+  String get a11yBoldDetail =>
+      'Letras más gruesas, más fáciles de leer al sol.';
+  @override
+  String get a11yContrast => 'Contraste alto';
+  @override
+  String get a11yContrastDetail =>
+      'Textos más oscuros o más claros sobre su fondo: 7 a 1 en vez de 4,5 a 1.';
+  @override
+  String get a11yMotion => 'Reducir movimiento';
+  @override
+  String get a11yMotionDetail =>
+      'El mapa salta en vez de deslizarse, y nada late ni flota.';
+  @override
+  String get a11yVibrate => 'Vibrar con los avisos';
+  @override
+  String get a11yVibrateDetail =>
+      'Dos pulsos cuando llega tu bus, tres cuando te toca bajar.';
+  @override
+  String get a11yWarn => 'Avisarme para bajar';
+  @override
+  String get a11yWarnDetail =>
+      'Con más paradas tenés tiempo de levantarte y llegar a la puerta. El aviso de la parada anterior a la tuya sale siempre.';
+  @override
+  String stopsBefore(int n) => n == 1 ? '1 parada antes' : '$n paradas antes';
+  @override
+  String noticeGetOffIn(int n) => 'Te bajás en $n paradas';
+  @override
+  String get about => 'unos';
+  @override
+  String minutesSpoken(int n) => n == 1 ? '1 minuto' : '$n minutos';
+  @override
+  String arrivesAbout(String min) => 'Llega en unos $min';
+  @override
+  String nextStopIs(String name) => 'Próxima parada: $name';
+  @override
+  String get understood => 'Entendido';
+  @override
+  String tripTook(String time) => 'El viaje llevó $time';
+  @override
+  String get mapExplore => 'Mapa con tu ubicación y las paradas cercanas';
+  @override
+  String get mapTrip => 'Mapa del recorrido. Los pasos están en la tarjeta';
+  @override
+  String get skinPreviewHint =>
+      'Mantené apretado un estilo para ver cómo queda la app; al soltar, vuelve.';
+  @override
+  String skinName(String id) => switch (id) {
+    'rambla' => 'Rambla',
+    'rambla-dark' => 'Rambla de noche',
+    'boleto' => 'Boleto',
+    'boleto-dark' => 'Boleto de noche',
+    'cielo' => 'Cielo',
+    'atardecer' => 'Atardecer',
+    'atardecer-dark' => 'Crepúsculo',
+    'bruma' => 'Bruma',
+    'bruma-dark' => 'Madrugada',
+    'pocitos' => 'Pocitos',
+    'pocitos-dark' => 'Noche',
+    'jacaranda' => 'Jacarandá',
+    'jacaranda-dark' => 'Jacarandá de noche',
+    'lluvia' => 'Lluvia',
+    'lluvia-dark' => 'Tormenta',
+    _ => id,
+  };
+
+  @override
+  String skinDetail(String id) => switch (id) {
+    'rambla' => 'Blanco y liviano, el de siempre',
+    'rambla-dark' => 'Grafito, el de siempre de noche',
+    'boleto' => 'Papel y tinta, como el boleto de antes',
+    'boleto-dark' => 'El boleto bajo un farol',
+    'cielo' => 'Cambia con la hora: niebla, playa, atardecer, noche',
+    'atardecer' => 'La Rambla cuando cae el sol',
+    'atardecer-dark' => 'Lo último de luz, ya sin sol',
+    'bruma' => 'Niebla de mañana sobre la bahía',
+    'bruma-dark' => 'La bahía antes de que amanezca',
+    'pocitos' => 'Mediodía de verano',
+    'pocitos-dark' => 'Verano, después de las diez',
+    'jacaranda' => 'Noviembre en Montevideo',
+    'jacaranda-dark' => 'Noviembre, de noche',
+    'lluvia' => 'Una tarde gris de invierno',
+    'lluvia-dark' => 'Lluvia fuerte de noche',
+    _ => '',
+  };
+  @override
+  String get preferWalkLess => 'Caminar poco';
+  @override
+  String get preferWalkLessDetail =>
+      'Menos cuadras y menos cambios de ómnibus, aunque tarde un poco más';
+  @override
+  String get preferArriveSooner => 'Llegar antes';
+  @override
+  String get preferArriveSoonerDetail =>
+      'Lo más rápido, aunque camine más o cambie de ómnibus';
+  @override
+  String storyWalkInstead(String walk, String instead) =>
+      'Caminás $walk en lugar de $instead';
+  @override
+  String get storyDirect => 'Un solo ómnibus, sin cambiar';
+  @override
+  String storyFewerChanges(int n, int instead) =>
+      'Cambiás de ómnibus ${_times(n)} en lugar de ${_times(instead)}';
+  @override
+  String storyEarlier(String min, String time) => 'Llegás $min antes: $time';
+  @override
+  String storyArrive(String time) => 'Llegás $time';
+  @override
+  String recLeastWalk(String walk) => 'Es la que menos caminás: $walk';
+  @override
+  String recFirst(String time) => 'Es la que llega primero: $time';
+  @override
+  String withoutChanging(String phrase) => '$phrase, sin cambiar de ómnibus';
+  @override
+  String costWalkInstead(String walk, String instead) =>
+      'caminás $walk en lugar de $instead';
+  @override
+  String costWalk(String walk) => 'caminás $walk';
+  @override
+  String costChanges(int n, int instead) =>
+      instead == 0
+          ? 'cambiás de ómnibus ${_times(n)}'
+          : 'cambiás de ómnibus ${_times(n)} en lugar de ${_times(instead)}';
+  @override
+  String costLater(String min, String time) => 'llegás $min más tarde ($time)';
+  @override
+  String costOtherEarlier(String min) => 'hay una que llega $min antes';
+  @override
+  String costOtherWalks(String distance, String? later) =>
+      later == null
+          ? 'hay una donde caminás $distance'
+          : 'hay una donde caminás $distance y llega $later más tarde';
+  @override
+  String but(Iterable<String> costs) => 'pero ${costs.join(' y ')}';
+
+  static String _times(int n) => n == 1 ? 'una vez' : '$n veces';
+  @override
+  String onFoot(String dist) => '$dist a pie';
   @override
   String barLegs(List<String> lines) =>
       'Caminás, tomás ${lines.length == 1 ? 'el' : 'los'} ${lines.join(', ')} y caminás hasta el destino';
   @override
   String get allOnFoot => 'Todo el viaje a pie';
   @override
-  String passesMaybeNotArrive(String line, String min) =>
-      'El $line pasa en $min: quizás no llegues';
-  @override
-  String passesIn(String line, String min) => 'El $line pasa en $min';
-  @override
-  String wouldPassIn(String line, String min) =>
-      'El $line pasaría en $min (horario)';
+  String passesMaybeNotArrive(String line, int min) =>
+      'El $line pasa ${_in(min)}: quizás no llegues';
+
+  /// "en 5 min", or "ahora".
+  static String _in(int min) => min <= 0 ? 'ahora' : 'en $min min';
   @override
   String exitsWithoutData(String time) => 'Sale $time · sin datos en vivo';
 
@@ -394,10 +627,14 @@ class SpanishTexts extends Texts {
   @override
   String afterWait(String line) => 'Después: esperá el $line';
   @override
-  String passesQuickly(String min) => 'Pasa en $min: apurate un poco';
+  String verdictSpare(String min) => 'Llegás con $min de sobra';
   @override
-  String passesInShort(String min, {required bool live}) =>
-      'Pasa en $min${live ? '' : ' (horario)'}';
+  String get verdictTight => 'Llegás justo: apurá el paso';
+  @override
+  String verdictLate(String line) => 'Apurate: el $line llega antes';
+  @override
+  String passesInShort(int min, {required bool live}) =>
+      'Pasa ${_in(min)}${live ? '' : ' (horario)'}';
   @override
   String get arrivedYourBus => '¡Llegó tu bus!';
   @override
@@ -407,7 +644,7 @@ class SpanishTexts extends Texts {
   @override
   String toDistance(String dist) => 'a $dist';
   @override
-  String inApprox(String min) => 'En ~$min';
+  String inApprox(int min) => min <= 0 ? 'Ahora (aprox.)' : 'En ~$min min';
   @override
   String get perSchedule => 'según horario';
   @override
@@ -677,19 +914,11 @@ class EnglishTexts extends Texts {
   @override
   String get seeTrips => 'See trips';
   @override
-  String themeLabel(String name) => '$name theme. Tap to change';
-  @override
   String get themeAutomatic => 'Automatic';
   @override
   String get themeLight => 'Light';
   @override
   String get themeDark => 'Dark';
-  @override
-  String get themeNoticeAutomatic => 'Automatic theme (follows your phone)';
-  @override
-  String get themeNoticeLight => 'Light theme';
-  @override
-  String get themeNoticeDark => 'Dark theme';
   @override
   String get locationOff =>
       'Your location is off. Turn it on so we know where you are.';
@@ -714,8 +943,6 @@ class EnglishTexts extends Texts {
   String get live => 'live';
   @override
   String get schedule => 'scheduled';
-  @override
-  String get languageLabel => 'Language: English. Tap to switch to Spanish';
 
   @override
   String get fromField => 'From';
@@ -723,6 +950,8 @@ class EnglishTexts extends Texts {
   String get swap => 'Swap origin and destination';
   @override
   String get clear => 'Clear';
+  @override
+  String placesFound(int n) => n == 1 ? '1 place found' : '$n places found';
   @override
   String get placeNotFound =>
       'We couldn’t find that place in Montevideo. Try a street and number, or a well-known place.';
@@ -758,24 +987,200 @@ class EnglishTexts extends Texts {
   @override
   String boardIn(String stop) => 'Board at $stop';
   @override
-  String walk(String dist) => 'walk $dist';
-  @override
-  String transfers(int n) => n == 1 ? '1 transfer' : '$n transfers';
-  @override
   String get recommended => 'Recommended';
+  @override
+  String get chooseBy => 'Choose by';
+  @override
+  String get edgeArrivesFirst => 'Arrive sooner';
+  @override
+  String get edgeDirect => 'Direct';
+  @override
+  String get edgeFewerTransfers => 'Fewer transfers';
+  @override
+  String get edgeLessWalking => 'Walk less';
+  @override
+  String seeMoreOptions(int n) => '$n more';
+  @override
+  String get preferenceTitle => 'What do you prefer?';
+  @override
+  String get settingsTitle => 'Settings';
+  @override
+  String get settingsStyle => 'Style';
+  @override
+  String get settingsMode => 'Light or dark';
+  @override
+  String get settingsLanguage => 'Language';
+  @override
+  String get settingsA11y => 'Accessibility';
+  @override
+  String get a11yIntro =>
+      'Adds to what your phone’s settings already do: what the phone asks for stays.';
+  @override
+  String get a11yTextSize => 'Text size';
+  @override
+  String get a11yTextPhone => 'As the phone';
+  @override
+  String get a11yTextLarge => 'Large';
+  @override
+  String get a11yTextLarger => 'Larger';
+  @override
+  String get a11yTextSizeDetail =>
+      'On top of the phone’s size, up to twice the normal one.';
+  @override
+  String get a11yBold => 'Bold text';
+  @override
+  String get a11yBoldDetail => 'Thicker letters, easier to read in the sun.';
+  @override
+  String get a11yContrast => 'High contrast';
+  @override
+  String get a11yContrastDetail =>
+      'Darker or lighter text against its background: 7 to 1 instead of 4.5 to 1.';
+  @override
+  String get a11yMotion => 'Reduce motion';
+  @override
+  String get a11yMotionDetail =>
+      'The map jumps instead of gliding, and nothing pulses or floats.';
+  @override
+  String get a11yVibrate => 'Vibrate with alerts';
+  @override
+  String get a11yVibrateDetail =>
+      'Two pulses when your bus comes, three when it’s time to get off.';
+  @override
+  String get a11yWarn => 'Warn me before my stop';
+  @override
+  String get a11yWarnDetail =>
+      'More stops give you time to stand up and reach the door. The alert one stop before yours always comes.';
+  @override
+  String stopsBefore(int n) => n == 1 ? '1 stop before' : '$n stops before';
+  @override
+  String noticeGetOffIn(int n) => 'Your stop is in $n stops';
+  @override
+  String get about => 'about';
+  @override
+  String minutesSpoken(int n) => n == 1 ? '1 minute' : '$n minutes';
+  @override
+  String arrivesAbout(String min) => 'Arrives in about $min';
+  @override
+  String nextStopIs(String name) => 'Next stop: $name';
+  @override
+  String get understood => 'Got it';
+  @override
+  String tripTook(String time) => 'The trip took $time';
+  @override
+  String get mapExplore => 'Map with your location and the stops nearby';
+  @override
+  String get mapTrip => 'Map of the route. The steps are on the card';
+  @override
+  String get skinPreviewHint =>
+      'Hold a style down to see the app in it; let go to come back.';
+  @override
+  String skinName(String id) => switch (id) {
+    'rambla' => 'Rambla',
+    'rambla-dark' => 'Rambla at night',
+    'boleto' => 'Boleto',
+    'boleto-dark' => 'Boleto at night',
+    'cielo' => 'Sky',
+    'atardecer' => 'Sunset',
+    'atardecer-dark' => 'Dusk',
+    'bruma' => 'Mist',
+    'bruma-dark' => 'Before dawn',
+    'pocitos' => 'Pocitos',
+    'pocitos-dark' => 'Night',
+    'jacaranda' => 'Jacaranda',
+    'jacaranda-dark' => 'Jacaranda at night',
+    'lluvia' => 'Rain',
+    'lluvia-dark' => 'Storm',
+    _ => id,
+  };
+
+  @override
+  String skinDetail(String id) => switch (id) {
+    'rambla' => 'White and light, the usual one',
+    'rambla-dark' => 'Graphite, the usual one at night',
+    'boleto' => 'Paper and ink, like the old bus ticket',
+    'boleto-dark' => 'The ticket under a street lamp',
+    'cielo' => 'Follows the hour: mist, beach, sunset, night',
+    'atardecer' => 'The Rambla as the sun goes down',
+    'atardecer-dark' => 'The last light, after the sun',
+    'bruma' => 'Morning fog over the bay',
+    'bruma-dark' => 'The bay before sunrise',
+    'pocitos' => 'A summer noon',
+    'pocitos-dark' => 'Summer, after ten',
+    'jacaranda' => 'November in Montevideo',
+    'jacaranda-dark' => 'November, at night',
+    'lluvia' => 'A grey winter afternoon',
+    'lluvia-dark' => 'Heavy rain at night',
+    _ => '',
+  };
+  @override
+  String get preferWalkLess => 'Walk little';
+  @override
+  String get preferWalkLessDetail =>
+      'Fewer blocks and fewer bus changes, even if it takes a bit longer';
+  @override
+  String get preferArriveSooner => 'Arrive sooner';
+  @override
+  String get preferArriveSoonerDetail =>
+      'The fastest, even if it means more walking or changing bus';
+  @override
+  String storyWalkInstead(String walk, String instead) =>
+      'You walk $walk instead of $instead';
+  @override
+  String get storyDirect => 'One bus, no changing';
+  @override
+  String storyFewerChanges(int n, int instead) =>
+      'You change bus ${_times(n)} instead of ${_times(instead)}';
+  @override
+  String storyEarlier(String min, String time) =>
+      'You arrive $min earlier: $time';
+  @override
+  String storyArrive(String time) => 'You arrive at $time';
+  @override
+  String recLeastWalk(String walk) => 'The least walking: $walk';
+  @override
+  String recFirst(String time) => 'The first to arrive: $time';
+  @override
+  String withoutChanging(String phrase) => '$phrase, no changing';
+  @override
+  String costWalkInstead(String walk, String instead) =>
+      'you walk $walk instead of $instead';
+  @override
+  String costWalk(String walk) => 'you walk $walk';
+  @override
+  String costChanges(int n, int instead) =>
+      instead == 0
+          ? 'you change bus ${_times(n)}'
+          : 'you change bus ${_times(n)} instead of ${_times(instead)}';
+  @override
+  String costLater(String min, String time) => 'you arrive $min later ($time)';
+  @override
+  String costOtherEarlier(String min) => 'another one arrives $min earlier';
+  @override
+  String costOtherWalks(String distance, String? later) =>
+      later == null
+          ? 'another one walks $distance'
+          : 'another one walks $distance and arrives $later later';
+  @override
+  String but(Iterable<String> costs) => 'but ${costs.join(' and ')}';
+
+  static String _times(int n) => switch (n) {
+    1 => 'once',
+    2 => 'twice',
+    _ => '$n times',
+  };
+  @override
+  String onFoot(String dist) => '$dist walking';
   @override
   String barLegs(List<String> lines) =>
       'Walk, take ${lines.join(', ')} and walk to your destination';
   @override
   String get allOnFoot => 'Walk the whole way';
   @override
-  String passesMaybeNotArrive(String line, String min) =>
-      'The $line comes in $min: you may not make it';
-  @override
-  String passesIn(String line, String min) => 'The $line comes in $min';
-  @override
-  String wouldPassIn(String line, String min) =>
-      'The $line should come in $min (scheduled)';
+  String passesMaybeNotArrive(String line, int min) =>
+      'The $line comes ${_in(min)}: you may not make it';
+
+  /// "in 5 min", or "now".
+  static String _in(int min) => min <= 0 ? 'now' : 'in $min min';
   @override
   String exitsWithoutData(String time) => 'Leaves $time · no live data';
 
@@ -800,10 +1205,14 @@ class EnglishTexts extends Texts {
   @override
   String afterWait(String line) => 'Then: wait for the $line';
   @override
-  String passesQuickly(String min) => 'Comes in $min: hurry up a little';
+  String verdictSpare(String min) => 'You make it with $min to spare';
   @override
-  String passesInShort(String min, {required bool live}) =>
-      'Comes in $min${live ? '' : ' (scheduled)'}';
+  String get verdictTight => 'Just in time: pick up the pace';
+  @override
+  String verdictLate(String line) => 'Hurry: the $line gets there first';
+  @override
+  String passesInShort(int min, {required bool live}) =>
+      'Comes ${_in(min)}${live ? '' : ' (scheduled)'}';
   @override
   String get arrivedYourBus => 'Your bus is here!';
   @override
@@ -813,7 +1222,7 @@ class EnglishTexts extends Texts {
   @override
   String toDistance(String dist) => '$dist away';
   @override
-  String inApprox(String min) => 'In ~$min';
+  String inApprox(int min) => min <= 0 ? 'Now (approx.)' : 'In ~$min min';
   @override
   String get perSchedule => 'per schedule';
   @override

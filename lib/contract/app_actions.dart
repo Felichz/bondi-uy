@@ -43,6 +43,13 @@ abstract interface class AppActions {
   /// Goes back to exploring, keeping origin and destination.
   void closeOptions();
 
+  /// "Ver más opciones": the options kept out of the way join the list.
+  void showMoreOptions();
+
+  /// What the recommendation should favor. While looking at options, they
+  /// are ranked again.
+  void choosePreference(TripPreference preference);
+
   void startTrip(String idOption);
 
   // --- Active trip ---
