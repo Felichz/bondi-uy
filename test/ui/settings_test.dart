@@ -87,20 +87,31 @@ void main() {
     await a.close();
   });
 
-  testWidgets('"Cielo" draws the sky of the hour', (tester) async {
-    // The simulated clock says 18:00 on September 28: the sunset.
+  testWidgets('"Cielo" is Rambla, light until 19:00 and dark after', (
+    tester,
+  ) async {
+    // The simulated clock says 18:00 on September 28.
     final a = await Harness.mount(tester, prefix: 'settings_cielo');
     await a.tap('button-settings');
     await a.wait(const Duration(milliseconds: 600));
     await _choose(a, 'cielo');
     await a.wait(const Duration(milliseconds: 600));
     expect(a.container.read(skinProvider), Skin.cielo);
-    expect(a.container.read(resolvedSkinProvider), Skin.atardecer);
-    expect(_lookOnScreen(tester).sky, Sky.atardecer);
-    expect(find.byKey(const ValueKey('sky-band')), findsOneWidget);
-    // A sky brings its own light: no light-or-dark choice.
+    expect(a.container.read(resolvedSkinProvider), Skin.rambla);
+    expect(a.container.read(resolvedModeProvider), ThemeMode.light);
+    expect(_lookOnScreen(tester).sky, isNull);
+    expect(find.byKey(const ValueKey('sky-band')), findsNothing);
+    // It brings its own light: no light-or-dark choice.
     expect(find.byKey(const ValueKey('mode-dark')), findsNothing);
     await a.capture('cielo');
+    // An hour later, 19:00: the night.
+    a.container.read(skyOffsetProvider.notifier).state = const Duration(
+      hours: 1,
+    );
+    await a.wait(const Duration(milliseconds: 1300));
+    expect(a.container.read(resolvedSkinProvider), Skin.rambla);
+    expect(a.container.read(resolvedModeProvider), ThemeMode.dark);
+    await a.capture('cielo_night');
     await a.close();
   });
 

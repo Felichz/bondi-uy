@@ -11,7 +11,8 @@
 //   Skies   Atardecer, Bruma, Pocitos, Jacarandá, Lluvia (sky.dart), each
 //           with a dark version: Rambla's shapes and icons under a sky, one
 //           title letter each.
-//   Cielo   a choice, not a look: the sky of the hour (sky.dart).
+//   Cielo   a choice, not a look: Rambla, light from 7:00 and dark from
+//           19:00 (sky.dart).
 
 import 'dart:math' as math;
 
@@ -59,7 +60,7 @@ class BondiLook extends ThemeExtension<BondiLook> {
   static BondiLook forSkin(Skin s) => switch (s) {
     Skin.rambla => rambla,
     Skin.boleto => boleto,
-    // Only drawn resolved; if it ever arrives here, the sky of the hour.
+    // Only drawn resolved; if it ever arrives here, Rambla.
     Skin.cielo => forSkin(skyAt(montevideoNow()).$1),
     _ => _skies[s] ??= BondiLook._(s, display: Sky.of(s)!.font),
   };

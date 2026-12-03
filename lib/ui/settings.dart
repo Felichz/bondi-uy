@@ -200,7 +200,7 @@ class _Settings extends ConsumerWidget {
                       child: Text(tx.skinPreviewHint, style: soft),
                     ),
                   ),
-                  // "Cielo": all the skies, by the hour.
+                  // "Cielo": Rambla, light by day and dark at night.
                   const _SkinChoice(Skin.cielo, null),
                   const SizedBox(height: 16),
                   Padding(

@@ -8,8 +8,8 @@
 // night, Lluvia and Tormenta): the same letter, the light changes. Light or
 // dark is chosen like in Rambla.
 //
-// "Cielo" is not a sky of its own: it picks one, and its light, by the hour
-// of the sun in Montevideo.
+// "Cielo" is not a sky: it is Rambla, light by day and dark at night, by
+// the clock in Montevideo.
 
 import 'dart:math' as math;
 
@@ -304,110 +304,25 @@ class Sky {
 }
 
 // ---------------------------------------------------------------------------
-// Cielo: the sky by the hour
+// Cielo: light by day, dark at night
 // ---------------------------------------------------------------------------
-
-const _lat = -34.9;
-const _lon = -56.16;
 
 /// Montevideo's wall-clock time (UTC−3 all year, no daylight saving), as a
 /// DateTime whose fields are that time; on any phone, wherever it is set.
 DateTime montevideoNow() =>
     DateTime.now().toUtc().subtract(const Duration(hours: 3));
 
-/// Sunrise and sunset in Montevideo on [day], in minutes after midnight
-/// (NOAA's approximation: within a couple of minutes, plenty here).
-(double, double) sunMinutes(DateTime day) {
-  final n = day.difference(DateTime(day.year)).inDays + 1;
-  final g = 2 * math.pi / 365 * (n - 1);
-  final eq =
-      229.18 *
-      (0.000075 +
-          0.001868 * math.cos(g) -
-          0.032077 * math.sin(g) -
-          0.014615 * math.cos(2 * g) -
-          0.040849 * math.sin(2 * g));
-  final decl =
-      0.006918 -
-      0.399912 * math.cos(g) +
-      0.070257 * math.sin(g) -
-      0.006758 * math.cos(2 * g) +
-      0.000907 * math.sin(2 * g) -
-      0.002697 * math.cos(3 * g) +
-      0.00148 * math.sin(3 * g);
-  final lat = _lat * math.pi / 180;
-  final ha =
-      math.acos(
-        math.cos(90.833 * math.pi / 180) / (math.cos(lat) * math.cos(decl)) -
-            math.tan(lat) * math.tan(decl),
-      ) *
-      180 /
-      math.pi;
-  const offset = -3 * 60;
-  return (
-    720 - 4 * (_lon + ha) - eq + offset,
-    720 - 4 * (_lon - ha) - eq + offset,
-  );
-}
+/// The hour the day's light comes on and the hour it goes.
+const dayStartsAt = 7, nightStartsAt = 19;
 
-/// The sky and its light for [now] (Montevideo time):
-/// - night (Pocitos at night) until an hour and a half before sunrise;
-/// - Madrugada (the fog in the dark) until 20 minutes before it;
-/// - Bruma for the first two hours of the day;
-/// - the beach (in November, the jacarandas) until an hour and a half before
-///   sunset;
-/// - Atardecer until half an hour after sunset;
-/// - Crepúsculo for the next hour;
-/// - night.
-(Skin, Brightness) skyAt(DateTime now) {
-  final t = now.hour * 60 + now.minute;
-  final phases = skyPhases(now);
-  return phases.lastWhere((p) => p.$1 <= t).$2;
-}
-
-/// The skies of [day], each from the minute it starts (the first, night,
-/// from midnight). Each change is at least an hour after the one before.
-List<(double, (Skin, Brightness))> skyPhases(DateTime day) {
-  const light = Brightness.light, dark = Brightness.dark;
-  final (rise, set) = sunMinutes(day);
-  return [
-    (0.0, (Skin.pocitos, dark)),
-    (rise - 90, (Skin.bruma, dark)),
-    (rise - 20, (Skin.bruma, light)),
-    (
-      rise + 120,
-      (day.month == DateTime.november ? Skin.jacaranda : Skin.pocitos, light),
-    ),
-    (set - 90, (Skin.atardecer, light)),
-    (set + 30, (Skin.atardecer, dark)),
-    (set + 90, (Skin.pocitos, dark)),
-  ];
-}
-
-/// Minutes on each side of a change of sky over which the light goes from
-/// one to the other.
-const skyDriftMinutes = 30.0;
-
-/// Near a change of sky, the other sky (the next one, or the one just gone)
-/// and how much of its light is in the air: 0 [skyDriftMinutes] away, a half
-/// at the change itself, so the light is the same on both sides of it. Null
-/// when no change is near. The letters, sheets and inks change at once (a
-/// half-way ink on a half-way sheet would be grey on grey): what drifts is
-/// the sky's band, a tint of its light on the map and the page around the
-/// phone.
-((Skin, Brightness), double)? skyDriftAt(DateTime now) {
-  final t =
-      now.hour * 60 + now.minute + now.second / 60 + now.millisecond / 60000;
-  final phases = skyPhases(now);
-  for (var k = 1; k < phases.length; k++) {
-    final d = t - phases[k].$1;
-    if (d.abs() >= skyDriftMinutes) continue;
-    return d < 0
-        ? (phases[k].$2, 0.5 * (1 + d / skyDriftMinutes))
-        : (phases[k - 1].$2, 0.5 * (1 - d / skyDriftMinutes));
-  }
-  return null;
-}
+/// "Cielo" at [now] (Montevideo time): Rambla, light from 7:00 and dark from
+/// 19:00.
+(Skin, Brightness) skyAt(DateTime now) => (
+  Skin.rambla,
+  now.hour >= dayStartsAt && now.hour < nightStartsAt
+      ? Brightness.light
+      : Brightness.dark,
+);
 
 /// The clock "Cielo" looks at (tests and the demo pin it).
 final skyClockProvider = Provider<DateTime Function()>((_) => montevideoNow);
@@ -432,20 +347,6 @@ final skyTimeProvider = Provider<DateTime>((ref) {
 final skyNowProvider = Provider<(Skin, Brightness)>(
   (ref) => skyAt(ref.watch(skyTimeProvider)),
 );
-
-/// With "Cielo" chosen, the other sky whose light is coming in or going
-/// ([skyDriftAt]); null otherwise.
-final skyDriftProvider = Provider<((Skin, Brightness), double)?>((ref) {
-  if (ref.watch(skinProvider) != Skin.cielo) return null;
-  return skyDriftAt(ref.watch(skyTimeProvider));
-});
-
-/// [skyDriftProvider] for the app itself: not while a style is held down to
-/// preview it.
-final appSkyDriftProvider = Provider<((Skin, Brightness), double)?>((ref) {
-  if (ref.watch(skinPreviewProvider) != null) return null;
-  return ref.watch(skyDriftProvider);
-});
 
 /// A style held down in Settings to preview it (with its light, if the
 /// choice has one); null when nothing is held.
@@ -486,20 +387,17 @@ final chosenLookProvider = Provider<(Skin, ThemeMode)>((ref) {
 // ---------------------------------------------------------------------------
 
 /// The sky at the top of the screen, fading into the map. Draws nothing for
-/// the styles that are not skies. With "Cielo", near a change of sky, the
-/// other sky's band shows through it ([skyDriftAt]).
-class SkyBand extends ConsumerWidget {
+/// the styles that are not skies.
+class SkyBand extends StatelessWidget {
   const SkyBand({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final sky = Sky.of(
       BondiLook.of(context).skin,
       Theme.of(context).brightness,
     );
     if (sky == null) return const SizedBox.shrink();
-    final drift = ref.watch(appSkyDriftProvider);
-    final other = drift == null ? null : Sky.of(drift.$1.$1, drift.$1.$2);
     final top = MediaQuery.paddingOf(context).top;
     return IgnorePointer(
       child: Align(
@@ -508,11 +406,7 @@ class SkyBand extends ConsumerWidget {
           key: const ValueKey('sky-band'),
           height: top + 220,
           width: double.infinity,
-          child: CustomPaint(
-            painter: _BandPainter(sky),
-            foregroundPainter:
-                other == null ? null : _BandPainter(other, drift!.$2),
-          ),
+          child: CustomPaint(painter: _BandPainter(sky)),
         ),
       ),
     );
@@ -532,27 +426,10 @@ final _bell = [
 
 class _BandPainter extends CustomPainter {
   final Sky sky;
-
-  /// Drawn this much (another sky's band, showing through).
-  final double strength;
-  const _BandPainter(this.sky, [this.strength = 1]);
+  const _BandPainter(this.sky);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    if (strength < 1) {
-      canvas.saveLayer(
-        rect,
-        Paint()..color = Color.fromRGBO(0, 0, 0, strength.clamp(0, 1)),
-      );
-      _paint(canvas, size);
-      canvas.restore();
-    } else {
-      _paint(canvas, size);
-    }
-  }
-
-  void _paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     canvas.drawRect(
       rect,
@@ -739,5 +616,5 @@ class _BandPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BandPainter o) => o.sky != sky || o.strength != strength;
+  bool shouldRepaint(_BandPainter o) => o.sky != sky;
 }

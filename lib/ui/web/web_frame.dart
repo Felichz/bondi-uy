@@ -81,20 +81,10 @@ class _WebFrameState extends ConsumerState<WebFrame> {
       // it is the one that reports its calls).
       return ref.watch(tracesProvider) == null ? app : _Pocket(child: app);
     }
-    final system = MediaQuery.platformBrightnessOf(context);
-    var tone = _Tone.of(ref.watch(chosenLookProvider), system);
-    // With "Cielo", near a change of sky, the page takes the other sky's
-    // light little by little (its controls keep their own light).
-    if (ref.watch(skyDriftProvider) case ((final s, final b), final t)) {
-      final other = _Tone.of((
-        s,
-        b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-      ), system);
-      // From light to dark only a touch (at most 15 %): further, the page
-      // went a grey its text did not read on (the switch itself fades,
-      // LookFade).
-      tone = tone.toward(other, other.dark == tone.dark ? t : t * 0.3);
-    }
+    final tone = _Tone.of(
+      ref.watch(chosenLookProvider),
+      MediaQuery.platformBrightnessOf(context),
+    );
     final dark = tone.dark;
     // "Cielo" brings its own light: no light-or-dark button.
     final cielo = ref.watch(skinProvider) == Skin.cielo;
@@ -593,9 +583,9 @@ class _ThemeButton extends ConsumerWidget {
   }
 }
 
-/// With "Cielo", the sky's time and a button that plays the day fast (ten
-/// minutes every tenth of a second, and one near a change of sky, so each
-/// change takes some six seconds and a whole day about 45), so the
+/// With "Cielo", the sky's time and a button that plays the day fast (five
+/// minutes every tenth of a second: a whole day in about 30 seconds, slow
+/// enough for each sky to fade in before the next, LookFade), so the
 /// page shows what the style does without waiting for the evening. Back to
 /// the real time from the same pill.
 class _DayButton extends ConsumerStatefulWidget {
@@ -620,10 +610,8 @@ class _DayButtonState extends ConsumerState<_DayButton> {
     setState(() {
       _play = Timer.periodic(const Duration(milliseconds: 100), (_) {
         final offset = ref.read(skyOffsetProvider.notifier);
-        // Slow where the light changes, fast through the rest.
-        final near = skyDriftAt(ref.read(skyTimeProvider)) != null;
         offset.state = Duration(
-          minutes: (offset.state.inMinutes + (near ? 1 : 10)) % (24 * 60),
+          minutes: (offset.state.inMinutes + 5) % (24 * 60),
         );
       });
     });
@@ -799,14 +787,6 @@ class _Tone {
   const _Tone(this.brightness, this.ground, this.board, this.accent);
 
   bool get dark => brightness == Brightness.dark;
-
-  /// The ground and board [t] of the way to [other]'s.
-  _Tone toward(_Tone other, double t) => _Tone(
-    brightness,
-    Color.lerp(ground, other.ground, t)!,
-    Color.lerp(board, other.board, t)!,
-    accent,
-  );
 
   factory _Tone.of((Skin, ThemeMode) chosen, Brightness phone) {
     final (skin, mode) = chosen;

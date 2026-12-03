@@ -510,7 +510,7 @@ class SpanishTexts extends Texts {
     'rambla-dark' => 'Esencial de noche',
     'boleto' => 'Boleto',
     'boleto-dark' => 'Boleto de noche',
-    'cielo' => 'Cielo',
+    'cielo' => 'Día y noche',
     'atardecer' => 'Atardecer',
     'atardecer-dark' => 'Crepúsculo',
     'bruma' => 'Bruma',
@@ -530,7 +530,7 @@ class SpanishTexts extends Texts {
     'rambla-dark' => 'Grafito, el de siempre de noche',
     'boleto' => 'Papel y tinta, como el boleto de antes',
     'boleto-dark' => 'El boleto bajo un farol',
-    'cielo' => 'Cambia con la hora: niebla, playa, atardecer, noche',
+    'cielo' => 'Esencial: claro de 7 a 19, oscuro de noche',
     'atardecer' => 'La ciudad cuando cae el sol',
     'atardecer-dark' => 'Lo último de luz, ya sin sol',
     'bruma' => 'Niebla de mañana sobre la ciudad',
@@ -772,7 +772,7 @@ class SpanishTexts extends Texts {
   @override
   String get webRealTime => 'Volver a la hora real';
   @override
-  String webSkyAt(String time) => 'El cielo de las $time';
+  String webSkyAt(String time) => 'Son las $time';
   @override
   String get coreTitle => 'Por dentro';
   @override
@@ -1091,7 +1091,7 @@ class EnglishTexts extends Texts {
     'rambla-dark' => 'Essential at night',
     'boleto' => 'Ticket',
     'boleto-dark' => 'Ticket at night',
-    'cielo' => 'Sky',
+    'cielo' => 'Day and night',
     'atardecer' => 'Sunset',
     'atardecer-dark' => 'Dusk',
     'bruma' => 'Mist',
@@ -1111,7 +1111,7 @@ class EnglishTexts extends Texts {
     'rambla-dark' => 'Graphite, the usual one at night',
     'boleto' => 'Paper and ink, like the old bus ticket',
     'boleto-dark' => 'The ticket under a street lamp',
-    'cielo' => 'Follows the hour: mist, beach, sunset, night',
+    'cielo' => 'Essential: light from 7 am to 7 pm, dark at night',
     'atardecer' => 'The city as the sun goes down',
     'atardecer-dark' => 'The last light, after the sun',
     'bruma' => 'Morning fog over the city',
@@ -1358,7 +1358,7 @@ class EnglishTexts extends Texts {
   @override
   String get webRealTime => 'Back to the real time';
   @override
-  String webSkyAt(String time) => 'The sky at $time';
+  String webSkyAt(String time) => 'It is $time';
   @override
   String get coreTitle => 'Inside';
   @override

@@ -18,34 +18,25 @@ bahía ni Montevideo. Los ids del código y de la preferencia guardada (`estilo`
 de antes, para no perder lo que cada persona eligió; por eso este documento y DESIGN.md hablan de
 "Rambla" cuando se refieren al código.
 
-Además está "Cielo", que no es un estilo propio sino una elección: dibuja el cielo (y la luz) que
-corresponde a la hora. Se eligen en el ⚙ (Ajustes), desde la pantalla inicial o desde las opciones.
+Además está "Día y noche" (`cielo`), que no es un estilo propio sino una elección: Esencial claro de
+7:00 a 19:00 y Esencial oscuro de 19:00 a 7:00, con la hora de Montevideo (`skyAt` en
+`lib/ui/theme/sky.dart`). Se eligen en el ⚙ (Ajustes), desde la pantalla inicial o desde las opciones.
 Un estilo cambia los colores y también las letras, el mapa y, según el caso, las esquinas, los
 íconos y cómo responde un botón al tocarlo.
 
-En Ajustes, "Cielo" va arriba a todo el ancho y debajo una grilla: las versiones claras a la
+En Ajustes, "Día y noche" va arriba a todo el ancho y debajo una grilla: las versiones claras a la
 izquierda y las oscuras a la derecha, una familia por fila. Tocar una tarjeta elige la familia
 (clave `estilo`) y la luz (clave del modo: claro u oscuro). La sección "Claro u oscuro" sigue
-disponible (incluye "como el teléfono") y solo se esconde con "Cielo", que trae su propia luz.
+disponible (incluye "como el teléfono") y solo se esconde con "Día y noche", que trae su propia luz.
 
-En la demo web de escritorio, con "Cielo" elegido, junto al idioma aparece la hora del cielo con un
-botón que pasa el día rápido (el día entero en unos 45 s): la app
+En la demo web de escritorio, con "Día y noche" elegido, junto al idioma aparece la hora con un
+botón que pasa el día rápido (cinco minutos por décima de segundo, el día entero en unos 30 s): la app
 y la página van del día a la noche. Otro botón vuelve a la hora real (`skyOffsetProvider`,
 `_DayButton` en `lib/ui/web/web_frame.dart`). Con otro estilo no aparece.
 
-Cada cielo de Cielo es un estilo entero (letra, dibujo, esquinas). Lo que se mueve de a poco es la
-luz: media hora antes y media hora después de cada cambio, la franja del cielo deja ver la del
-siguiente, el mapa toma un tinte de su luz (como mucho un octavo: con más, el mapa perdía
-contraste y quedaba gris) y la página de alrededor también (`skyDriftAt` en
-`lib/ui/theme/sky.dart`). En el momento del cambio la mezcla es mitad y mitad de los dos lados, así
-que la luz no salta. Las letras, las hojas y las tintas cambian de una vez: una tinta a mitad de
-camino sobre una hoja a mitad de camino quedaba gris sobre gris. Por lo mismo, cuando pasa de clara a
-oscura la página toma solo un toque (como mucho un 15 %) de la otra luz. Ese cambio, y cualquier cambio de estilo, luz o
-contraste, se desvanece en algo más de un segundo (`LookFade` en `lib/ui/look_fade.dart`). Con
-"reducir movimiento" es directo.
-
-En la demo, el botón del día va rápido lejos de los cambios (diez minutos por décima de segundo) y
-lento cerca (uno), así que cada cambio dura unos seis segundos y el día entero unos 45.
+Cuando cambia el estilo, la luz o el contraste (por la hora, o porque
+la persona eligió otro), la pantalla anterior se desvanece sobre la nueva en algo más de un segundo
+(`LookFade` en `lib/ui/look_fade.dart`). Con "reducir movimiento" el cambio es directo.
 
 Ninguna elección cierra la hoja: la app se rearma detrás y se ve el cambio. **Mantener apretado** un
 estilo (dedo o clic) desvanece la hoja y el oscurecido de atrás y muestra la app en ese estilo hasta
@@ -127,21 +118,13 @@ niebla y la lluvia se ven más tenues, Noche lleva luna y estrellas. Sus líneas
 del ámbar; por eso de noche "cuidado" pasa a amarillo (`#F5CF5A`). Cada color sigue significando lo
 mismo que en Rambla.
 
-### Cielo: el cielo de la hora
+### Día y noche (`cielo`)
 
-Calcula la salida y la puesta del sol en Montevideo (aproximación de la NOAA, con UTC−3 todo el
-año) y elige:
-
-- hasta hora y media antes de que salga el sol: **Noche**;
-- hasta 20 minutos antes: **Madrugada**;
-- las dos primeras horas del día: **Bruma**;
-- hasta una hora y media antes de la puesta: **Pocitos** (en noviembre, **Jacarandá**);
-- hasta media hora después de la puesta: **Atardecer**;
-- hasta hora y media después: **Crepúsculo**;
-- después: **Noche**.
-
-Lluvia solo se elige a mano (elegirla sola pediría un servicio del clima). Se revisa una vez por
-minuto; cuando cambia el cielo, la app se rearma (pasa pocas veces al día).
+Es Esencial con la luz puesta por el reloj de Montevideo (UTC−3 todo el año): claro de 7:00 a 19:00,
+oscuro de 19:00 a 7:00. Se revisa una vez por minuto; al cambiar, la pantalla se desvanece de una
+luz a la otra. Antes elegía un cielo distinto según la salida y la puesta del sol (Bruma, Pocitos,
+Atardecer, Crepúsculo, Noche); se dejó porque cambiar de estilo durante el día no convencía. Los
+cielos siguen disponibles para elegirlos a mano.
 
 ### Titulares que no entran
 
@@ -156,7 +139,7 @@ pasos de 4 %, hasta un 80 %. El alto de la tarjeta sale de la letra real, no de 
   para `rr()` (radio de esquina), igual que el idioma de los textos.
 - `lib/ui/theme/app_theme.dart`: `BondiColors.forSkin` y `themeBondi(brillo, estilo)`.
 - `lib/ui/theme/sheet.dart`: el boleto (`_Ticket`), el papel, el filete y `Perforation`.
-- `lib/ui/theme/sky.dart`: los cielos (`Sky`), la hora del sol (`sunMinutes`, `skyAt`),
+- `lib/ui/theme/sky.dart`: los cielos (`Sky`), "Día y noche" (`skyAt`),
   `resolvedSkinProvider` (el estilo que se dibuja, con "Cielo" ya resuelto) y la banda (`SkyBand`).
   Los colores de la app y del mapa de cada cielo se derivan de su `Sky`; no son paletas escritas a
   mano.
@@ -174,16 +157,16 @@ gris neutro a propósito, para que lo que se vea sea el teléfono. Del estilo to
 oscura), un tinte muy leve de su cielo (o del papel de Boleto; Rambla queda en gris puro) y el
 color de su línea como único acento, en el logo y en el idioma elegido. Las letras y el texto son
 siempre los de Rambla. Sigue a lo elegido (`chosenLookProvider`), no a la vista previa: mientras se
-mantiene apretado un estilo, solo cambia el teléfono. Con "Cielo" no hay botón de claro u oscuro,
+mantiene apretado un estilo, solo cambia el teléfono. Con "Día y noche" no hay botón de claro u oscuro,
 porque la luz la pone la hora.
 
 ## Tests
 
 - `test/ui/settings_test.dart`: elegir Boleto cambia letras, esquinas y modo, y se mantiene al
-  planear un viaje; "Cielo" dibuja el cielo de la hora (con el reloj simulado); cada oscura está a
+  planear un viaje; "Día y noche" dibuja la luz de la hora (con el reloj simulado); cada oscura está a
   la derecha de su clara y tocarla elige familia y luz; elegir la preferencia no cierra la hoja;
   mantener apretado muestra el estilo y al soltar vuelve; el idioma se cambia desde la hoja.
-- `test/ui/sky_test.dart`: la hora del sol en Montevideo, qué cielo y qué luz tocan a cada hora,
+- `test/ui/sky_test.dart`: que "Día y noche" es Esencial claro de 7 a 19 y oscuro el resto,
   y que cada familia tiene su cielo claro y su oscuro con la misma letra.
 - `test/ui/main_flow_test.dart`: el viaje completo corre en Boleto y en cada cielo, de día y de
   noche (capturas `build/capturas/<estilo>[_dark]_*`).

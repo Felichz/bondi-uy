@@ -25,9 +25,6 @@ class SceneDrawer {
   /// The app's font family (a CustomPainter does not inherit the theme).
   String? family;
 
-  /// Laid over the tiles, under the labels and the trip (BondiMap.wash).
-  Color? wash;
-
   List<NetworkStop>? _networkCache;
   List<Offset> _networkMercator = const [];
   final _texts = <String, TextPainter>{};
@@ -96,7 +93,6 @@ class SceneDrawer {
     camera = cam;
 
     _tiles(c, size, cam, half);
-    if (wash case final w?) c.drawRect(Offset.zero & size, Paint()..color = w);
 
     // Visible marks, in drawing order.
     final order = <(MapMarker, Offset)>[
