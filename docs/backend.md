@@ -26,11 +26,13 @@ Lo que da la Intendencia hoy, medido el 4/12/2026:
 
 | Endpoint | Estado |
 |---|---|
-| `transporteRest/siguientesParada/{parada}` (lo usaba la app) | **403 "Acceso Restringido"**: ya no anda |
+| `transporteRest/siguientesParada/{parada}` (lo usaba la app) | **403 "Acceso Restringido"** desde el 1/12 (andaba en las grabaciones hasta las 02:00 UTC). No es el código ni el token: es una página del firewall de la Intendencia (BigIP) que dice "limitado por políticas geográficas", igual desde una IP de Uruguay que desde EE. UU., con o sin token y con cualquier User-Agent. La ruta existe (una inventada da 404), así que la cerraron o la rompieron. No se usa más |
 | `/api/transportepublico/buses` | 200, 1.687 buses, posiciones de ~1 s, caché de 10 s en su servidor |
 | `/buses/busstops/{id}/upcomingbuses?lines=60,141` | 200. Con `lines` repetido da 500; hay que separar con comas. `eta` tiene unidad dudosa; usamos `distance` |
 | `/buses/gtfs/static/latest/version.txt` | 200, cambia cuando hay GTFS nuevo |
 | Token | Dura 300 s y no tiene refresh token |
+
+Los endpoints de `/api/transportepublico` no tienen ese bloqueo: pedidos sin credenciales desde EE. UU. llegan a la API ("Authentication parameters missing"), que es lo que necesita el gateway desde Cloudflare. Falta confirmarlo con credenciales desde Cloudflare cuando se despliegue; si la Intendencia lo bloqueara, habría que sacar las llamadas desde un servidor en Uruguay.
 
 Todavía no sabemos qué responde exactamente cuando se pasa el límite: no manda headers de rate limit. El gateway trata cualquier 429 o 5xx como "esperar".
 
