@@ -4,7 +4,9 @@
 // (invokes AppActions). Everything else is internal to the logic.
 //
 // Execution mode (`--dart-define=BONDI_MODO=...`):
-//   real      OTP + Montevideo API + phone GPS (default)
+//   real      phone GPS + our backend (`BACKEND_URL`: OTP, the Intendencia's
+//             buses, address search). Without it, OTP at `OTP_URL`, public
+//             Photon and no live buses (development) (default)
 //   demo      no servers: real trips recorded from Malvín to several
 //             destinations, the user and the buses move on their own, with
 //             time accelerated (default on the web). Reports its calls
@@ -16,6 +18,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contract/app_state.dart';
@@ -26,7 +29,7 @@ import 'ports.dart';
 import 'traced.dart';
 import 'services/catalog_assets.dart';
 import 'services/places.dart';
-import 'services/montevideo.dart';
+import 'services/backend.dart';
 import 'services/otp.dart';
 import 'services/gps_location.dart';
 import 'simulation/demo.dart';
@@ -68,13 +71,19 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
   final catalog = CatalogAssets();
   switch (mode) {
     case AppMode.real:
+      final backend = backendUrl.isNotEmpty;
+      if (backend) warmBackend(backendUrl);
+      final foreground = _foreground(ref);
       return AppController(
-        planner: PlannerOtp(),
+        planner: backend ? PlannerOtp.backend(backendUrl) : PlannerOtp(),
         arrivals:
-            arrivalsMontevideoConfigured
-                ? MontevideoArrivals()
+            backend
+                ? ForegroundArrivals(BackendArrivals(backendUrl), foreground)
                 : const _WithoutArrivals(),
-        places: searcherPlacesByDefault(),
+        places:
+            backend
+                ? PhotonPlaces.backend(backendUrl)
+                : searcherPlacesByDefault(),
         catalog: catalog,
         location: GpsLocation(),
       );
@@ -131,6 +140,20 @@ final overridesLogic = <Override>[
   }),
   tracesProvider.overrideWith((ref) => ref.watch(tracesLogicProvider)),
 ];
+
+/// Whether the app is on screen. Coming back to it after a while also wakes
+/// OTP up, which Cloud Run may have stopped meanwhile.
+bool Function() _foreground(Ref ref) {
+  final screen = OnScreen();
+  final listener = AppLifecycleListener(
+    binding: WidgetsBinding.instance,
+    onStateChange: (s) {
+      if (screen.change(s) && backendUrl.isNotEmpty) warmBackend(backendUrl);
+    },
+  );
+  ref.onDispose(listener.dispose);
+  return () => screen.visible;
+}
 
 class _WithoutArrivals implements ArrivalSource {
   const _WithoutArrivals();

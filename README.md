@@ -70,14 +70,15 @@ flutter run -d emulator-5554 --dart-define=BONDI_MODO=simulado
 
 | `BONDI_MODO` | Planning | GPS and buses | Network |
 |---|---|---|---|
-| `real` (default on a phone) | OTP | the phone + Montevideo's bus API | yes |
+| `real` (default on a phone) | OTP, through our backend | the phone + Montevideo's buses, through our backend | yes |
 | `demo` (default on the web) | 5 real trips recorded from Malvín (`assets/demo/`) | simulated, 1× to 30× | map tiles only |
 | `simulado` | real OTP | move on their own (6×) along real streets and shapes | yes |
 | `grabado` | a recorded OTP plan (Saldanha da Gama → Plaza Independencia) | simulated | map tiles only |
 
-Credentials stay out of git: copy `config/dev.example.json` to `config/dev.json`, fill it in and run with
-`--dart-define-from-file=config/dev.json`. Without the city's credentials the app works, but with no live buses.
-Geocoding uses Photon (OSM, no key) unless `MAPBOX_TOKEN` is set.
+In `real` mode the app talks only to our backend, `BACKEND_URL` (`backend/`, [docs/backend.md](docs/backend.md)):
+it holds the city's credentials and its limit of 10 calls per minute, OTP and the address search, so the app carries
+no keys. Copy `config/dev.example.json` to `config/dev.json` and run with `--dart-define-from-file=config/dev.json`.
+Without `BACKEND_URL` (development) the app uses OTP at `OTP_URL` and public Photon, with no live buses.
 
 ### The public demo (web and APK)
 
@@ -97,7 +98,8 @@ screen (for iframes).
 
 ### Local OTP server
 
-OTP 2.7 with Montevideo's GTFS and the OSM extract of Uruguay, in a folder of its own:
+In production OTP runs on Cloud Run with a graph cut to the metropolitan area (`backend/otp`, docs/backend.md).
+For development, OTP 2.7 with Montevideo's GTFS and the OSM extract of Uruguay, in a folder of its own:
 
 ```bash
 java -Xmx6G -jar otp-shaded-2.7.0.jar --build --save .

@@ -1,0 +1,6 @@
+{
+  "osm": [{ "source": "montevideo.osm.pbf" }],
+  "transitFeeds": [{ "type": "gtfs", "source": "mvd.gtfs.zip", "feedId": "MVD" }],
+  "transitModelTimeZone": "America/Montevideo",
+  "dataImportReport": false
+}

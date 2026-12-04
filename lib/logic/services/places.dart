@@ -25,20 +25,32 @@ PlaceSearcher searcherPlacesByDefault({http.Client? client}) =>
 
 class PhotonPlaces implements PlaceSearcher {
   final http.Client _http;
-  PhotonPlaces({http.Client? client}) : _http = client ?? http.Client();
+
+  /// Our backend's `/v1/places` (same answer as Photon, cached a day there);
+  /// null: komoot's public Photon (fair use only: development).
+  final Uri? endpoint;
+
+  PhotonPlaces({http.Client? client, this.endpoint})
+    : _http = client ?? http.Client();
+
+  /// Photon through BondiUY's backend ([base] as in `BACKEND_URL`).
+  PhotonPlaces.backend(String base, {http.Client? client})
+    : this(client: client, endpoint: Uri.parse('$base/v1/places'));
 
   @override
   Future<List<Place>> suggestions(String text, {Coordinate? near}) async {
     final q = text.trim();
     if (q.isEmpty) return const [];
     final bias = near ?? centerMontevideo;
-    final uri = Uri.https('photon.komoot.io', '/api/', {
+    final params = {
       'q': q,
       'lat': '${bias.lat}',
       'lon': '${bias.lng}',
-      'limit': '6',
-      'bbox': _bbox,
-    });
+      if (endpoint == null) ...{'limit': '6', 'bbox': _bbox},
+    };
+    final uri =
+        endpoint?.replace(queryParameters: params) ??
+        Uri.https('photon.komoot.io', '/api/', params);
     final json = await _getJson(_http, uri, 'photon');
     return parsePhoton(json);
   }

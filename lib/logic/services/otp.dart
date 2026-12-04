@@ -27,6 +27,8 @@ String otpUrlByDefault() {
   return 'http://10.0.2.2:8080/otp/routers/default/index/graphql';
 }
 
+// Keep in sync with PLAN_QUERY in backend/gateway/src/index.js (the backend
+// sends this same query to OTP; test/logic/backend_test.dart checks it).
 const String queryPlanOtp = r'''
 query Plan($fromLat: Float!, $fromLon: Float!, $toLat: Float!, $toLon: Float!,
            $date: String!, $time: String!, $n: Int!) {
@@ -54,8 +56,19 @@ class PlannerOtp implements TripPlanner {
   final http.Client _http;
   final int itineraries;
 
+  /// true: [url] is our backend's `/v1/plan`, which holds [queryPlanOtp]
+  /// itself (backend/gateway/src/index.js): only the variables are sent.
+  final bool viaBackend;
+
   PlannerOtp({String? url, http.Client? client, this.itineraries = 8})
     : url = url ?? otpUrlByDefault(),
+      viaBackend = false,
+      _http = client ?? http.Client();
+
+  /// OTP through BondiUY's backend ([base] as in `BACKEND_URL`).
+  PlannerOtp.backend(String base, {http.Client? client, this.itineraries = 8})
+    : url = '$base/v1/plan',
+      viaBackend = true,
       _http = client ?? http.Client();
 
   @override
@@ -69,7 +82,7 @@ class PlannerOtp implements TripPlanner {
     // UTC-3, no daylight saving time). Never the device's time zone.
     exit = timeMontevideo(exit);
     final body = jsonEncode({
-      'query': queryPlanOtp,
+      if (!viaBackend) 'query': queryPlanOtp,
       'variables': {
         'fromLat': origin.lat,
         'fromLon': origin.lng,
@@ -92,7 +105,8 @@ class PlannerOtp implements TripPlanner {
             },
             body: body,
           )
-          .timeout(const Duration(seconds: 25));
+          // Through the backend OTP may be starting (Cloud Run, ~10-20 s).
+          .timeout(Duration(seconds: viaBackend ? 45 : 25));
     } catch (e) {
       throw ServiceError('otp', e);
     }
