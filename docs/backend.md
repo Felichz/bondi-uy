@@ -92,6 +92,22 @@ El workflow `otp` corre a las 7:00 y lee `version.txt`:
   - `flutter test test/logic/backend_test.dart`: la app contra el backend, incluido que la consulta de OTP sea la misma en los dos lados.
 - **Estado del Durable Object:** `GET /v1/stats` muestra las llamadas del último minuto, la edad de la flota y las líneas activas.
 
+## Cuánta memoria necesita OTP
+
+Medido el 4/12/2026 en la PC (Java 21, el mismo grafo y 15 viajes reales por prueba). "Mínimo" es el heap más chico con el que los 15 viajes salen bien.
+
+| Configuración | Grafo | Heap mínimo | Memoria del proceso | Más lento |
+|---|---|---|---|---|
+| Recorte del OSM, opciones por defecto | 44 MB | 384 MB | 554 MB | 2,9 s |
+| + `maxTransferDuration` de 10 min y sin áreas ni entradas de subte (`build-config.json`) | **24,8 MB** | ~320 MB | ~445 MB (con el JVM afinado) | 7 s |
+| + GTFS solo del servicio de semana (17.016 de 37.500 viajes) | 20,4 MB | 256 MB | 384 MB | 5,6 s |
+
+- **Las dos primeras filas dan los mismos resultados.** Mismas cantidades de itinerarios, mismos tiempos, misma caminata y mismas líneas en 5 consultas distintas. Por eso `build-config.json` ya las trae.
+- **JVM afinado** (el de la segunda y la tercera fila): `-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=24m -XX:MaxMetaspaceSize=72m -Xss256k -XX:CICompilerCount=1 -XX:-UsePerfData -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20`. Ahorra memoria pero es más lento (solo el compilador C1), así que el `Dockerfile` de Cloud Run **no** lo usa: con 2 GiB sobra y rinde mejor.
+- **El grafo de un solo día** no se logra con `transitServiceStart` y `transitServiceEnd`: OTP guarda todos los viajes igual. Hay que filtrar el GTFS (`trips.txt` y `stop_times.txt`). Solo tiene sentido si OTP corre en el teléfono, con un paquete por tipo de día.
+- **Debajo de unos 250 MB de heap** empieza a fallar: 192 MB carga el grafo pero falla 3 de cada 15 viajes, y con 128 MB no arranca.
+- **Qué pesa:** las calles son poco (70.791 nodos). El resto es el GTFS de 2,2 millones de paradas-horario y lo que OTP arma al arrancar (índices, servidor HTTP, JVM).
+
 ## Límites y cuándo crecer
 
 | Pieza | Gratis | Con 100 usuarios | Cuándo pagar |
