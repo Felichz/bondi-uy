@@ -73,6 +73,9 @@ class BondiMap extends StatefulWidget {
   final bool decodeInIsolate;
   final void Function(String idStop)? onTapStop;
   final VoidCallback? onTapMap;
+
+  /// A long press on the map, with the place pressed.
+  final void Function(Coordinate place)? onLongPressMap;
   final Coordinate centerInitial;
 
   const BondiMap({
@@ -87,6 +90,7 @@ class BondiMap extends StatefulWidget {
     this.decodeInIsolate = true,
     this.onTapStop,
     this.onTapMap,
+    this.onLongPressMap,
     this.centerInitial = const Coordinate(-34.9011, -56.1645),
   });
 
@@ -632,6 +636,12 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
           onScaleUpdate: _onScaleUpdate,
           onScaleEnd: _onFinish,
           onTapUp: _onTap,
+          onLongPressStart:
+              widget.onLongPressMap == null
+                  ? null
+                  : (d) => widget.onLongPressMap!(
+                    fromMercator(_camera.fromCanvas(d.localPosition, _half)),
+                  ),
           onDoubleTapDown: (d) => _doubleTapAt = d.localPosition,
           onDoubleTap: _onDoubleTap,
           child: CustomPaint(

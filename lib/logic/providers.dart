@@ -14,7 +14,9 @@
 //             destinations, the user and the buses move on their own, with
 //             time accelerated (default on the web). Reports its calls
 //             (traces) so the web presentation can show the app from inside
-//   simulado  real OTP, but the user and the buses move on their own
+//   simulado  trips planned on the phone (OTP with PLANNER=otp), but the
+//             user and the buses move on their own; a long press on the map
+//             puts the user there
 //   grabado   no network: a single recorded OTP plan + simulated world (tests)
 
 import 'dart:convert';
@@ -117,9 +119,11 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
         p: const SimulationParams(velocity: 6),
       );
       final base =
-          mode == AppMode.simulated
+          mode == AppMode.recorded
+              ? _PlannerOfAsset(fixtureRecorded)
+              : plannerOtp
               ? PlannerOtp()
-              : _PlannerOfAsset(fixtureRecorded);
+              : PlannerLocal(catalog: catalog);
       final plan = SimulatedPlanner(base, world);
       return AppController(
         planner: plan,
@@ -136,6 +140,15 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
         ),
         onStartTrip: (o) => world.traverse(o, plan.shapesOf(o.id)),
         onFinishTrip: world.stop,
+        // Long press on the map: "I am here" (development). The recorded
+        // plan only leaves from its own origin.
+        onPlaceUser:
+            mode == AppMode.simulated
+                ? (c) {
+                  world.stop();
+                  world.positionInitial = c;
+                }
+                : null,
       );
   }
 });

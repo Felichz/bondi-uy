@@ -66,6 +66,10 @@ class AppController extends StateNotifier<AppState> implements AppActions {
   /// Reports calls to the core pieces (the web demo shows them).
   final Traces? traces;
 
+  /// Development (simulated mode): moves the simulated user. With it, the
+  /// UI can put the user anywhere by hand ([placeUser]).
+  final void Function(Coordinate coordinate)? onPlaceUser;
+
   AppController({
     required TripPlanner planner,
     required ArrivalSource arrivals,
@@ -79,6 +83,7 @@ class AppController extends StateNotifier<AppState> implements AppActions {
     this.onArrive,
     this.onConfirmStep,
     this.traces,
+    this.onPlaceUser,
     DemoControl? demo,
     AppState? statusInitial,
   }) : _planner = planner,
@@ -90,6 +95,7 @@ class AppController extends StateNotifier<AppState> implements AppActions {
        super(
          (statusInitial ?? AppState.initial()).copyWith(
            demo: demo == null ? null : Demo(destinations: demo.destinations),
+           canPlaceUser: onPlaceUser != null,
          ),
        );
 
@@ -143,6 +149,15 @@ class AppController extends StateNotifier<AppState> implements AppActions {
 
   @override
   void retryLocation() => unawaited(_startLocation());
+
+  @override
+  void placeUser(Coordinate coordinate) {
+    final place = onPlaceUser;
+    if (place == null || state.phase is! ExplorePhase) return;
+    place(coordinate);
+    // Shown at once, not at the next GPS sample.
+    _publishLocation(LocationStatus.available, coordinate);
+  }
 
   Future<void> _startLocation() async {
     _publishLocation(LocationStatus.searching, state.location.coordinate);

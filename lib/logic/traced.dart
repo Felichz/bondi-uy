@@ -35,6 +35,12 @@ class TracedActions implements AppActions {
   }
 
   @override
+  void placeUser(Coordinate coordinate) {
+    _t('placeUser()');
+    real.placeUser(coordinate);
+  }
+
+  @override
   void writeQuery(SearchField field, String text) {
     _t('writeQuery(${field.name}, ${_q(text)})');
     real.writeQuery(field, text);

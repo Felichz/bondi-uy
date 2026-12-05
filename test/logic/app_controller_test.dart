@@ -95,6 +95,39 @@ void main() {
     });
   });
 
+  test('placing the user (simulated mode) moves them, only while exploring', () {
+    fakeAsync((f) {
+      final placed = <Coordinate>[];
+      AppController controller({void Function(Coordinate)? onPlaceUser}) =>
+          AppController(
+            planner: RecordingPlanner.fromFixture(fixture()),
+            arrivals: _Arrivals(),
+            places: _Places(),
+            catalog: _Catalog(),
+            location: _Location(),
+            clock: () => DateTime(2026, 9, 28, 18),
+            onPlaceUser: onPlaceUser,
+          );
+
+      // Real use: no hook, so the UI does not offer it and it does nothing.
+      final real = controller()..start();
+      f.flushMicrotasks();
+      expect(real.state.canPlaceUser, isFalse);
+      final before = real.state.location.coordinate;
+      real.placeUser(const Coordinate(-34.9, -56.16));
+      expect(real.state.location.coordinate, before);
+
+      final c = controller(onPlaceUser: placed.add)..start();
+      f.flushMicrotasks();
+      expect(c.state.canPlaceUser, isTrue);
+      const here = Coordinate(-34.9058, -56.1913);
+      c.placeUser(here);
+      expect(placed, [here]);
+      expect(c.state.location.coordinate, here);
+      expect(c.state.location.status, LocationStatus.available);
+    });
+  });
+
   test('no permission: withoutPermission state and GPS is not followed', () {
     fakeAsync((f) {
       final c = create();

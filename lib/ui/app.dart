@@ -207,6 +207,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       status.stopQueried != null
                           ? ref.read(appActionsProvider).closeStop
                           : null,
+                  // Development (simulated mode): "I am here".
+                  onLongPressMap:
+                      status.canPlaceUser && status.phase is ExplorePhase
+                          ? (place) {
+                            HapticFeedback.selectionClick();
+                            ref.read(appActionsProvider).placeUser(place);
+                          }
+                          : null,
                 ),
               ),
             ),

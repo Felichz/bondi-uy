@@ -73,7 +73,7 @@ flutter run -d emulator-5554 --dart-define=BONDI_MODO=simulado
 |---|---|---|---|
 | `real` (default on a phone) | on the phone (`assets/planner/`); OTP with `--dart-define=PLANNER=otp` | the phone + Montevideo's buses, through our backend | yes |
 | `demo` (default on the web) | 5 real trips recorded from Malvín (`assets/demo/`) | simulated, 1× to 30× | map tiles only |
-| `simulado` | real OTP | move on their own (6×) along real streets and shapes | yes |
+| `simulado` | on the phone, like `real` | move on their own (6×) along real streets and shapes; a long press on the map puts you there | yes |
 | `grabado` | a recorded OTP plan (Saldanha da Gama → Plaza Independencia) | simulated | map tiles only |
 
 In `real` mode trips are planned on the phone: the day's timetable and the walkable streets of Montevideo ship

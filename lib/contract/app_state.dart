@@ -32,6 +32,10 @@ class AppState {
   /// What the recommendation favors (walking little by default).
   final TripPreference preference;
 
+  /// Development (simulated mode): the user's position can be set by hand
+  /// ([AppActions.placeUser]).
+  final bool canPlaceUser;
+
   const AppState({
     required this.location,
     required this.search,
@@ -41,6 +45,7 @@ class AppState {
     this.notice,
     this.demo,
     this.preference = TripPreference.walkLess,
+    this.canPlaceUser = false,
   });
 
   factory AppState.initial() => const AppState(
@@ -60,6 +65,7 @@ class AppState {
     bool cleanNotice = false,
     Demo? demo,
     TripPreference? preference,
+    bool? canPlaceUser,
   }) {
     return AppState(
       location: location ?? this.location,
@@ -70,6 +76,7 @@ class AppState {
       notice: cleanNotice ? null : (notice ?? this.notice),
       demo: demo ?? this.demo,
       preference: preference ?? this.preference,
+      canPlaceUser: canPlaceUser ?? this.canPlaceUser,
     );
   }
 }

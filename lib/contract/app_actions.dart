@@ -14,6 +14,10 @@ abstract interface class AppActions {
   /// Retries getting the location (e.g. after the permission is granted).
   void retryLocation();
 
+  /// Development: puts the simulated user at [coordinate] while exploring.
+  /// Does nothing unless [AppState.canPlaceUser].
+  void placeUser(Coordinate coordinate);
+
   // --- Search ---
 
   /// The user typed in a field. Triggers suggestions (with debounce).
