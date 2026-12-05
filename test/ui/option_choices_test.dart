@@ -118,7 +118,7 @@ void main() {
     expect(picks[OptionEdge.arrivesFirst]!.lines, ['148', '546']);
     expect(picks[OptionEdge.fewerTransfers]!.lines, ['329']);
     expect(find.byKey(const ValueKey('option-choices')), findsOneWidget);
-    expect(find.text('Llegar antes'), findsOneWidget);
+    expect(find.text('Llegás antes'), findsOneWidget);
     expect(find.text('Directo'), findsOneWidget);
     await a.capture('options');
 
@@ -405,7 +405,9 @@ void main() {
     expect(_picks(a).keys, hasLength(3));
     for (final e in _picks(a).keys) {
       final chip = find.byKey(ValueKey('choice-${e.name}'));
-      final label = find.descendant(of: chip, matching: find.byType(Text));
+      // The label (the numbers go below it).
+      final label =
+          find.descendant(of: chip, matching: find.byType(Text)).first;
       expect(
         tester.getRect(label).height,
         greaterThanOrEqualTo(14),

@@ -6,7 +6,15 @@
 //   line 2  what it costs, after "pero":
 //           "pero cambiás de ómnibus una vez y llegás 6 min más tarde (08:55)"
 //
-// The other options compare themselves with the recommended one; the
+// An option that another one beats on every count (it arrives no later,
+// walks no more, changes bus no more) says so first, and which one:
+//
+//   "Hay una opción mejor en todo"
+//   "La del 121 llega 4 min antes y caminás 300 m menos"
+//
+// so a card never reads as a gain against the recommended one while the
+// card before it is better in everything. The other options compare
+// themselves with the recommended one; the
 // recommended one says what it is best at among all of them, and its weak
 // point (another card that walks less, with its price). One gain, at most two costs, in the order the person cares about
 // (walking, then changing bus, then time; or time first if in a hurry).
@@ -62,6 +70,8 @@ OptionStory storyOf(
   if (identical(o, rec) || o.id == rec.id) {
     return _recommendedStory(o, all, order, allDirect);
   }
+  final better = betterInEverything(o, all);
+  if (better != null) return _outdoneStory(o, better, order);
 
   // Line 1: the first gain, in the person's order.
   String? gain;
@@ -114,6 +124,46 @@ OptionStory storyOf(
           },
       ].whereType<String>().toList();
   return OptionStory(gain, _costLine(costs));
+}
+
+/// An option among [all] that is at least as good as [o] in arrival, walking
+/// and changes, and better in one of them (the first such, in [all]'s order:
+/// the cards before the ones behind "Ver más").
+TripOption? betterInEverything(TripOption o, List<TripOption> all) {
+  for (final x in all) {
+    if (x.id == o.id) continue;
+    final notWorse =
+        !x.arrival.isAfter(o.arrival) &&
+        x.walkMeters <= o.walkMeters &&
+        x.transfers <= o.transfers;
+    final better =
+        _later(o, x) >= 1 ||
+        o.walkMeters - x.walkMeters >= _outdoneMeters ||
+        x.transfers < o.transfers;
+    if (notWorse && better) return x;
+  }
+  return null;
+}
+
+/// Less than this of walking is not "better" (GPS and street corners).
+const _outdoneMeters = 50;
+
+OptionStory _outdoneStory(TripOption o, TripOption x, List<_Axis> order) {
+  final gains =
+      <String?>[
+        for (final axis in order)
+          switch (axis) {
+            _Axis.walk =>
+              o.walkMeters - x.walkMeters >= _outdoneMeters
+                  ? tx.outWalkLess(distance(o.walkMeters - x.walkMeters))
+                  : null,
+            _Axis.transfers =>
+              x.transfers < o.transfers ? tx.outFewerChanges : null,
+            _Axis.time =>
+              _later(o, x) >= 1 ? tx.outEarlier(minutes(_later(o, x))) : null,
+          },
+      ].whereType<String>();
+  return OptionStory(tx.storyOutdone, tx.outdoneBy(x.lines, gains));
 }
 
 OptionStory _recommendedStory(

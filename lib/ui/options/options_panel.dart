@@ -1,5 +1,7 @@
 // Options phase: the recommended one in front; the others one swipe away.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,7 +43,12 @@ class OptionsPanel extends ConsumerWidget {
             bottom: ref.watch(heightSheetOptionsProvider) + 20,
             child: const Column(
               mainAxisSize: MainAxisSize.min,
-              children: [RecenterButton()],
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                OptionsCameraButton(),
+                SizedBox(height: 12),
+                RecenterButton(),
+              ],
             ),
           ),
           Positioned(
@@ -391,9 +398,10 @@ class _CarouselState extends ConsumerState<_Carousel> {
 }
 
 /// Quick choices when the options disagree: one button for each reason to
-/// choose ("⚡ Llegar antes", "🚌 Directo", "🚶 Caminar menos"), each taking the
-/// carousel to its card. They are buttons, chosen or not: a filled shape
-/// with a rim, 46 dp tall; the one whose card is on screen fills with ink.
+/// choose, with what it gains against the other choices ("⚡ Llegás antes /
+/// 08:42 · 6 min menos", "🚶 Caminás menos / 4 cuadras menos"), each taking
+/// the carousel to its card. They are buttons, chosen or not: a filled shape
+/// with a rim, 58 dp tall; the one whose card is on screen fills with ink.
 /// Only the criteria that separate options appear (the logic marks them).
 class _Choices extends StatelessWidget {
   final List<TripOption> options;
@@ -413,6 +421,8 @@ class _Choices extends StatelessWidget {
           if (options[i].edges.contains(edge)) (edge, i),
     ];
     if (picks.length < 2) return const SizedBox(height: 4);
+    // Three in a phone's width: labels in two lines, so the buttons grow.
+    final tall = picks.length > 2 && MediaQuery.sizeOf(context).width < 520;
     return Semantics(
       container: true,
       label: tx.chooseBy,
@@ -426,6 +436,11 @@ class _Choices extends StatelessWidget {
               Expanded(
                 child: _Choice(
                   edge: edge,
+                  height: tall ? 74 : 58,
+                  detail: _detail(edge, options[i], [
+                    for (final (_, j) in picks)
+                      if (j != i) options[j],
+                  ]),
                   label: switch (edge) {
                     OptionEdge.arrivesFirst => tx.edgeArrivesFirst,
                     OptionEdge.fewerTransfers =>
@@ -446,14 +461,39 @@ class _Choices extends StatelessWidget {
   }
 }
 
+/// What a choice gains against the other choices, in numbers: "08:42 · 6
+/// min menos", "4 cuadras menos", "un cambio menos".
+String _detail(OptionEdge edge, TripOption o, List<TripOption> others) {
+  switch (edge) {
+    case OptionEdge.arrivesFirst:
+      final next = others
+          .map((x) => x.arrival)
+          .reduce((a, b) => a.isBefore(b) ? a : b);
+      final m = (next.difference(o.arrival).inSeconds / 60).round();
+      return tx.choiceEarlier(time(o.arrival), m >= 1 ? minutes(m) : null);
+    case OptionEdge.lessWalking:
+      final least = others.map((x) => x.walkMeters).reduce(math.min);
+      return tx.choiceWalkLess(least - o.walkMeters);
+    case OptionEdge.fewerTransfers:
+      final fewest = others.map((x) => x.transfers).reduce(math.min);
+      return tx.choiceFewerChanges(fewest - o.transfers);
+  }
+}
+
 class _Choice extends StatelessWidget {
   final OptionEdge edge;
   final String label;
+  final String detail;
+
+  /// Taller when the label may take two lines.
+  final double height;
   final bool selected;
   final VoidCallback onTap;
   const _Choice({
     required this.edge,
     required this.label,
+    required this.detail,
+    required this.height,
     required this.selected,
     required this.onTap,
   });
@@ -508,7 +548,7 @@ class _Choice extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: '$label, $detail',
       // Given here: the tap below is excluded with its words.
       onTap: choose,
       excludeSemantics: true,
@@ -519,12 +559,13 @@ class _Choice extends StatelessWidget {
           key: ValueKey('choice-${edge.name}'),
           customBorder: shape,
           onTap: choose,
-          // The icon beside the label when it fits at full size; when three
-          // choices share a narrow row, the label alone in two lines (a label
-          // shrunk to fit was hard to read: seen in the Cerro → Tres Cruces
-          // video). The words say what it is; the icon is a help.
+          // Two lines: what it is for, and what it gains in numbers. The icon
+          // beside the label when it fits at full size; when three choices
+          // share a narrow row, the label alone (a label shrunk to fit was
+          // hard to read: seen in the Cerro → Tres Cruces video). The words
+          // say what it is; the icon is a help.
           child: SizedBox(
-            height: 46,
+            height: height,
             child: LayoutBuilder(
               builder: (context, box) {
                 final icon = BIcon(
@@ -558,28 +599,52 @@ class _Choice extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child:
-                        beside
-                            ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                icon,
-                                const SizedBox(width: 5),
-                                Text(label, maxLines: 1, style: style),
-                              ],
-                            )
-                            : SizedBox(
-                              width: box.maxWidth - 12,
-                              child: Text(
-                                label,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                style: style.copyWith(
-                                  fontSize: 14,
-                                  height: 1.1,
-                                ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (beside)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              icon,
+                              const SizedBox(width: 5),
+                              Text(label, maxLines: 1, style: style),
+                            ],
+                          )
+                        else
+                          SizedBox(
+                            width: box.maxWidth - 12,
+                            child: Text(
+                              label,
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: style.copyWith(fontSize: 14, height: 1.1),
+                            ),
+                          ),
+                        const SizedBox(height: 2),
+                        // The numbers give way before the label does.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: box.maxWidth - 12,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              detail,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: fg.withValues(alpha: 0.82),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },

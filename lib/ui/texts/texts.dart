@@ -40,6 +40,7 @@ abstract class Texts {
   String get recenterMap;
   String get seeTheBus;
   String get seeMe;
+  String get seeTheWalk;
   String get chooseAPlace;
   String get myLocation;
   String get yourDestination;
@@ -159,6 +160,14 @@ abstract class Texts {
 
   /// "pero A y B" / "but A and B".
   String but(Iterable<String> costs);
+  String get storyOutdone;
+  String outdoneBy(List<String> lines, Iterable<String> gains);
+  String outEarlier(String min);
+  String outWalkLess(String walk);
+  String get outFewerChanges;
+  String choiceEarlier(String time, String? min);
+  String choiceWalkLess(int meters);
+  String choiceFewerChanges(int n);
 
   String barLegs(List<String> lines);
   String get allOnFoot;
@@ -324,6 +333,8 @@ class SpanishTexts extends Texts {
   @override
   String get seeMe => 'Verme a mí';
   @override
+  String get seeTheWalk => 'Ver la caminata';
+  @override
   String get chooseAPlace => 'Elegí un lugar';
   @override
   String get myLocation => 'Mi ubicación';
@@ -421,13 +432,13 @@ class SpanishTexts extends Texts {
   @override
   String get chooseBy => 'Elegir por';
   @override
-  String get edgeArrivesFirst => 'Llegar antes';
+  String get edgeArrivesFirst => 'Llegás antes';
   @override
   String get edgeDirect => 'Directo';
   @override
-  String get edgeFewerTransfers => 'Menos trasbordos';
+  String get edgeFewerTransfers => 'Menos cambios';
   @override
-  String get edgeLessWalking => 'Caminar menos';
+  String get edgeLessWalking => 'Caminás menos';
   @override
   String seeMoreOptions(int n) => n == 1 ? 'Ver 1 más' : 'Ver $n más';
   @override
@@ -592,6 +603,32 @@ class SpanishTexts extends Texts {
           : 'hay una donde caminás $distance y llega $later más tarde';
   @override
   String but(Iterable<String> costs) => 'pero ${costs.join(' y ')}';
+  @override
+  String get storyOutdone => 'Hay una opción mejor en todo';
+  @override
+  String outdoneBy(List<String> lines, Iterable<String> gains) =>
+      '${lines.isEmpty ? 'Yendo a pie' : 'Con la del ${lines.join(' + ')}'} '
+      '${_list(gains, 'y')}';
+  @override
+  String outEarlier(String min) => 'llegás $min antes';
+  @override
+  String outWalkLess(String walk) => 'caminás $walk menos';
+  @override
+  String get outFewerChanges => 'cambiás menos de ómnibus';
+  @override
+  String choiceEarlier(String time, String? min) =>
+      min == null ? time : '$time · $min menos';
+  @override
+  String choiceWalkLess(int meters) {
+    final n = (meters / 100).round();
+    return n < 1
+        ? '$meters m menos'
+        : '$n ${n == 1 ? 'cuadra' : 'cuadras'} menos';
+  }
+
+  @override
+  String choiceFewerChanges(int n) =>
+      n == 1 ? 'un cambio menos' : '$n cambios menos';
 
   static String _times(int n) => n == 1 ? 'una vez' : '$n veces';
   @override
@@ -908,6 +945,8 @@ class EnglishTexts extends Texts {
   @override
   String get seeMe => 'Show me';
   @override
+  String get seeTheWalk => 'Show the walk';
+  @override
   String get chooseAPlace => 'Choose a place';
   @override
   String get myLocation => 'My location';
@@ -1175,6 +1214,30 @@ class EnglishTexts extends Texts {
           : 'another one walks $distance and arrives $later later';
   @override
   String but(Iterable<String> costs) => 'but ${costs.join(' and ')}';
+  @override
+  String get storyOutdone => 'Another option is better on every count';
+  @override
+  String outdoneBy(List<String> lines, Iterable<String> gains) =>
+      '${lines.isEmpty ? 'On foot' : 'With the ${lines.join(' + ')}'} '
+      '${_list(gains, 'and')}';
+  @override
+  String outEarlier(String min) => 'you arrive $min sooner';
+  @override
+  String outWalkLess(String walk) => 'you walk $walk less';
+  @override
+  String get outFewerChanges => 'you change bus fewer times';
+  @override
+  String choiceEarlier(String time, String? min) =>
+      min == null ? time : '$time · $min sooner';
+  @override
+  String choiceWalkLess(int meters) {
+    final n = (meters / 100).round();
+    return n < 1 ? '$meters m less' : '$n ${n == 1 ? 'block' : 'blocks'} less';
+  }
+
+  @override
+  String choiceFewerChanges(int n) =>
+      n == 1 ? 'one change fewer' : '$n changes fewer';
 
   static String _times(int n) => switch (n) {
     1 => 'once',
@@ -1450,4 +1513,11 @@ class EnglishTexts extends Texts {
   @override
   String get demoExplanation =>
       'Real bus trips across Montevideo, recorded. You and the buses move on their own.';
+}
+
+/// "a", "a y b", "a, b y c".
+String _list(Iterable<String> items, String and) {
+  final l = items.toList();
+  if (l.length < 2) return l.join();
+  return '${l.take(l.length - 1).join(', ')} $and ${l.last}';
 }

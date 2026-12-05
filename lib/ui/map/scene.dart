@@ -357,7 +357,14 @@ class MapUiStatus {
 
   /// During a trip, the camera follows the approaching bus instead of the user.
   final bool showBus;
-  const MapUiStatus({this.optionFocused, this.showBus = false});
+
+  /// Among the options, the camera shows the walk to the first stop.
+  final bool seeWalk;
+  const MapUiStatus({
+    this.optionFocused,
+    this.showBus = false,
+    this.seeWalk = false,
+  });
 }
 
 // ---------------------------------------------------------------------------

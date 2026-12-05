@@ -30,6 +30,7 @@ import 'theme/app_theme.dart';
 import 'look_fade.dart';
 import 'theme/look.dart';
 import 'theme/sky.dart';
+import 'theme/theme_preference.dart';
 import 'trip/trip_panel.dart';
 import 'web/web_frame.dart';
 
@@ -52,10 +53,16 @@ class BondiApp extends ConsumerWidget {
         (MediaQuery.maybeHighContrastOf(context) ?? false);
     pinContrast(contrast);
     final mode = ref.watch(resolvedModeProvider);
-    // A new look fades in over the old one (with "Cielo", each change of
-    // the sky through the day).
+    // With "Cielo", each change of the sky through the day fades in over the
+    // old one; a look the person picks is a cut.
     return LookFade(
       look: (skin, mode, contrast),
+      choice: (
+        ref.watch(skinProvider),
+        ref.watch(preferenceThemeProvider),
+        ref.watch(skinPreviewProvider),
+        contrast,
+      ),
       still:
           ref.watch(a11yProvider.select((a) => a.reduceMotion)) ||
           (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
@@ -132,7 +139,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final uiMap = MapUiStatus(
       optionFocused: ref.watch(optionFocusedProvider),
       showBus: ref.watch(showBusProvider),
+      seeWalk: ref.watch(seeWalkProvider),
     );
+    // Each new search shows the whole trip first.
+    ref.listen<bool>(appStateProvider.select((s) => s.phase is OptionsPhase), (
+      before,
+      options,
+    ) {
+      if (!options) ref.read(seeWalkProvider.notifier).state = false;
+    });
     // Each trip starts by following you.
     ref.listen<bool>(appStateProvider.select((s) => s.phase is TripPhase), (
       before,

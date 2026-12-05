@@ -1,6 +1,7 @@
-// When the look changes (another style, light to dark, or "Cielo" moving
-// on to the next sky of the day), the screen fades from the old look into
-// the new one instead of jumping. Each sky is a whole style (its letters,
+// When "Cielo" moves on to the next sky of the day, the screen fades from
+// the old look into the new one instead of jumping. A look the person picks
+// (another style, light or dark, contrast) changes at once: a tap answers
+// right away. Each sky is a whole style (its letters,
 // its drawing, its corners), so the colors cannot drift on their own: the
 // app is rebuilt with the new style and a picture of the old screen, taken
 // just before, fades out over it.
@@ -14,6 +15,9 @@ class LookFade extends StatefulWidget {
   /// What the look is; a new value fades.
   final Object look;
 
+  /// What the person chose; when it changes, the new look is a cut.
+  final Object choice;
+
   /// No fade, a cut (reduce motion).
   final bool still;
   final Widget child;
@@ -22,6 +26,7 @@ class LookFade extends StatefulWidget {
     super.key,
     required this.look,
     required this.child,
+    this.choice = const Object(),
     this.still = false,
   });
 
@@ -49,7 +54,11 @@ class _LookFadeState extends State<LookFade>
   @override
   void didUpdateWidget(LookFade oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.look == widget.look || widget.still) return;
+    if (oldWidget.look == widget.look ||
+        oldWidget.choice != widget.choice ||
+        widget.still) {
+      return;
+    }
     final box = _shot.currentContext?.findRenderObject();
     final image = box is _RenderShot ? box.take() : null;
     if (image == null) return;

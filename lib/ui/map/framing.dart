@@ -3,7 +3,8 @@
 // Each moment focuses on a GROUP of elements (the specification of the previous
 // version, old/v2/test/devtools/CAMERA_BEHAVIOR_SPEC.md):
 //
-// - Options: the whole trip (and the live bus if it appears).
+// - Options: the whole trip (and the live bus if it appears); or, if asked,
+//   where you are and the first stop, to see how much there is to walk.
 // - Walking to the stop: you + what is left to walk + the stop; already close to
 //   the stop (60 m), also the bus if it arrives in 5 min or less, and the set
 //   stays readable. Meanwhile the bus is marked at the edge.
@@ -132,6 +133,14 @@ Framing? framingOf(AppState s, MapUiStatus ui) {
               orElse: () => f.options.first,
             ),
       );
+      final walk = ui.seeWalk ? accessWalk(o) : null;
+      if (walk != null) {
+        return Framing(
+          key: 'option-${o.id}-walk',
+          points: [if (f.origin ?? user case final from?) from, ...walk],
+          zoomMax: 17.5,
+        );
+      }
       return Framing(
         key: 'option-${o.id}',
         // If the live bus appears outside the view, it re-frames.
@@ -237,6 +246,23 @@ Framing? framingOf(AppState s, MapUiStatus ui) {
           );
       }
   }
+}
+
+/// The walk from the start to the first stop of [o] (its path and the stop),
+/// or null if the trip has no bus.
+List<Coordinate>? accessWalk(TripOption o) {
+  final path = <Coordinate>[];
+  for (final t in o.legs) {
+    switch (t) {
+      case WalkLeg(:final geometry):
+        path.addAll(_sample(geometry));
+      case WaitLeg(:final stop):
+        return [...path, stop.coordinate];
+      case BusLeg(:final boarding):
+        return [...path, boarding.coordinate];
+    }
+  }
+  return null;
 }
 
 /// The bus can be followed: the user is walking to the stop or waiting for it,

@@ -167,12 +167,31 @@ void main() {
 
   test('never more than two costs', () {
     final rec = _o('rec', '08:40', walk: 300, recommended: true);
-    final worse = _o('x', '09:00', buses: 3, walk: 900);
+    final worse = _o('x', '08:30', buses: 3, walk: 900);
     final s = storyOf(worse, [rec, worse]);
     expect(
       ' y '.allMatches(s.cost!).length,
       lessThanOrEqualTo(1),
       reason: s.cost,
+    );
+  });
+
+  // Seen on a phone: behind "Ver más", a card read "Caminás 900 m en lugar
+  // de 1,4 km, pero..." while the card before it arrived sooner AND walked
+  // less. Each card was compared with the recommended one only.
+  test('an option beaten on every count says so, and by which', () {
+    final rec = _o('rec', '08:50', walk: 1400, recommended: true);
+    final fast = _o('121', '08:40', walk: 400);
+    final worse = _o('x', '08:44', walk: 900);
+    expect(
+      _read(storyOf(worse, [rec, fast, worse])),
+      'Hay una opción mejor en todo / '
+      'Con la del L0 caminás 500 m menos y llegás 4 min antes',
+    );
+    // Not beaten on every count: its gain against the recommended one.
+    expect(
+      _read(storyOf(fast, [rec, fast, worse])),
+      startsWith('Caminás 400 m en lugar de 1,4 km'),
     );
   });
 

@@ -5,6 +5,7 @@
 import 'package:bondi_uy/ui/look_fade.dart';
 import 'package:bondi_uy/ui/theme/look.dart';
 import 'package:bondi_uy/ui/theme/sky.dart';
+import 'package:bondi_uy/ui/theme/theme_preference.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,6 +89,31 @@ void main() {
     );
     expect(find.byKey(const ValueKey('sky-play')), findsNothing);
     expect(find.byKey(const ValueKey('theme-toggle')), findsOneWidget);
+    await a.close();
+  });
+
+  // A look the person picks answers at once: the fade felt slow on a phone.
+  testWidgets('a style the person picks is a cut, not a fade', (tester) async {
+    final a = await Harness.mount(
+      tester,
+      prefix: 'sky_day_cut',
+      demo: true,
+      frame: false,
+      skin: Skin.cielo,
+      size: const Size(1100, 650),
+    );
+    await a.wait(const Duration(seconds: 1));
+    final old = find.descendant(
+      of: find.byType(LookFade),
+      matching: find.byType(RawImage),
+    );
+    a.container.read(skinProvider.notifier).pin(Skin.boleto);
+    await tester.pump();
+    expect(a.container.read(resolvedSkinProvider), Skin.boleto);
+    expect(old, findsNothing);
+    a.container.read(preferenceThemeProvider.notifier).pin(ThemeMode.dark);
+    await tester.pump();
+    expect(old, findsNothing);
     await a.close();
   });
 }

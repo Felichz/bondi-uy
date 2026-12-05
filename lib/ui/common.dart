@@ -83,85 +83,136 @@ class TripCameraButton extends ConsumerWidget {
 
   Widget _build(BuildContext context, WidgetRef ref, bool can, bool showBus) {
     final c = BondiColors.of(context);
-    final icon =
-        showBus
-            ? Icons.person_pin_circle_rounded
-            : Icons.directions_bus_rounded;
-    final text = showBus ? tx.seeMe : tx.seeTheBus;
-    return MapObstacle(
-      active: can,
-      child: _cameraButton(context, ref, can, showBus, c, icon, text),
+    return CameraPill(
+      id: 'button-camera',
+      visible: can,
+      icon:
+          showBus
+              ? Icons.person_pin_circle_rounded
+              : Icons.directions_bus_rounded,
+      iconColor: showBus ? c.walk : c.bus,
+      text: showBus ? tx.seeMe : tx.seeTheBus,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        // The framing key changes: the map goes to the chosen one even if it
+        // was moved by hand.
+        ref.read(showBusProvider.notifier).state = !showBus;
+      },
     );
   }
+}
 
-  void _toggle(WidgetRef ref, bool showBus) {
-    HapticFeedback.selectionClick();
-    // The framing key changes: the map goes to the chosen one even if it was
-    // moved by hand.
-    ref.read(showBusProvider.notifier).state = !showBus;
+/// Among the options: switches the camera between the whole trip and the walk
+/// to the first stop (where you are and the stop, close enough to see the
+/// streets). Its label says what tapping it does.
+class OptionsCameraButton extends ConsumerWidget {
+  const OptionsCameraButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final focused = ref.watch(optionFocusedProvider);
+    final can = ref.watch(
+      appStateProvider.select((s) {
+        final f = s.phase;
+        if (f is! OptionsPhase || f.options.isEmpty) return false;
+        final o =
+            f.options.where((o) => o.id == focused).firstOrNull ??
+            f.options.where((o) => o.recommended).firstOrNull ??
+            f.options.first;
+        return accessWalk(o) != null;
+      }),
+    );
+    final walk = ref.watch(seeWalkProvider);
+    final c = BondiColors.of(context);
+    return CameraPill(
+      id: 'button-see-walk',
+      visible: can,
+      icon: walk ? Icons.route_rounded : Icons.directions_walk_rounded,
+      iconColor: walk ? c.bus : c.walk,
+      text: walk ? tx.seeWholeTrip : tx.seeTheWalk,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        ref.read(seeWalkProvider.notifier).state = !walk;
+      },
+    );
   }
+}
 
-  Widget _cameraButton(
-    BuildContext context,
-    WidgetRef ref,
-    bool can,
-    bool showBus,
-    BondiColors c,
-    IconData icon,
-    String text,
-  ) {
-    return AnimatedScale(
-      key: const ValueKey('button-camera-scale'),
-      scale: can ? 1 : 0,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutBack,
-      child: IgnorePointer(
-        ignoring: !can,
-        child: ExcludeSemantics(
-          excluding: !can,
-          child: Semantics(
-            button: true,
-            label: text,
-            // The child's tap is excluded with its words: the action is given
-            // here, or a screen reader could not press it.
-            onTap: () => _toggle(ref, showBus),
-            excludeSemantics: true,
-            child: Pressable(
-              child: Sheet(
-                padding: EdgeInsets.zero,
-                radio: rr(26),
-                elevated: false,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    key: const ValueKey('button-camera'),
-                    customBorder: const StadiumBorder(),
-                    onTap: () => _toggle(ref, showBus),
-                    child: SizedBox(
-                      height: 52,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            BIcon(
-                              icon,
-                              size: 22,
-                              color: showBus ? c.walk : c.bus,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              look.caps(text),
-                              semanticsLabel: text,
-                              style: look.label(
-                                TextStyle(
-                                  color: c.text,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
+/// A round pill over the map that moves the camera; shrinks away when it
+/// cannot be used (and is then not there for a finger or a screen reader).
+class CameraPill extends StatelessWidget {
+  /// Key of the tappable part (and, with "-scale", of its scale).
+  final String id;
+  final bool visible;
+  final IconData icon;
+  final Color iconColor;
+  final String text;
+  final VoidCallback onTap;
+
+  const CameraPill({
+    super.key,
+    required this.id,
+    required this.visible,
+    required this.icon,
+    required this.iconColor,
+    required this.text,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BondiColors.of(context);
+    return MapObstacle(
+      active: visible,
+      child: AnimatedScale(
+        key: ValueKey('$id-scale'),
+        scale: visible ? 1 : 0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutBack,
+        child: IgnorePointer(
+          ignoring: !visible,
+          child: ExcludeSemantics(
+            excluding: !visible,
+            child: Semantics(
+              button: true,
+              label: text,
+              // The child's tap is excluded with its words: the action is
+              // given here, or a screen reader could not press it.
+              onTap: onTap,
+              excludeSemantics: true,
+              child: Pressable(
+                child: Sheet(
+                  padding: EdgeInsets.zero,
+                  radio: rr(26),
+                  elevated: false,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      key: ValueKey(id),
+                      customBorder: const StadiumBorder(),
+                      onTap: onTap,
+                      child: SizedBox(
+                        height: 52,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              BIcon(icon, size: 22, color: iconColor),
+                              const SizedBox(width: 8),
+                              Text(
+                                look.caps(text),
+                                semanticsLabel: text,
+                                style: look.label(
+                                  TextStyle(
+                                    color: c.text,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -16,6 +16,10 @@ final frameForcedProvider = Provider<bool?>((_) => null);
 /// On a trip, the camera follows the approaching bus (true) or the user.
 final showBusProvider = StateProvider<bool>((_) => false);
 
+/// Among the options, the camera shows the walk to the first stop (true) or
+/// the whole trip.
+final seeWalkProvider = StateProvider<bool>((_) => false);
+
 /// Search open and field with focus (null = closed).
 final searchOpenProvider = StateProvider<SearchField?>((_) => null);
 
