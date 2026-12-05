@@ -82,9 +82,27 @@ Al principio, si a una parada se llegaba en bus en una vuelta, una caminata más
 - `--reuse salida.csv`: repite la comparación sin volver a consultar a OTP; `--queries salida.csv` hace las mismas consultas a OTP de nuevo.
 - `--link`, `--access`, `--detour`: prueban variantes.
 
+## En el emulador de Android
+
+`lib/main_bench.dart` descarga los archivos, los abre, arma el planificador y hace las mismas 2000 consultas, en modo profile. Medido el 5/12/2026 en el emulador `bondi_api35` (Android 15, x86_64). El emulador usa el procesador de la PC, así que estos tiempos son más cercanos a los de la PC que a los de un teléfono; en un teléfono de gama media hay que esperar entre 2 y 4 veces más.
+
+| Paso | Tiempo |
+|---|---|
+| Descomprimir los dos archivos (514 KB) | 7 ms |
+| Abrir los horarios | 39 ms |
+| Abrir las calles | 188 ms |
+| Armar el planificador (35.609 caminatas entre paradas) | 526 ms |
+| Una consulta, primera pasada | media 6,1 ms; p50 5,5; p90 8,7; p99 20,3; máx. 41,7 ms |
+| Una consulta, segunda pasada | media 5,1 ms; p50 5,0; p90 7,0; p99 10,0; máx. 14,1 ms |
+
+Las 2000 consultas dan la misma hora de llegada que en la PC. La memoria del proceso pasa de 240 MB (la app vacía, ya con los archivos descargados) a 275 MB con todo armado y 281 MB después de las consultas: el planificador ocupa unos 40 MB.
+
+Para repetirlo: servir una carpeta con `weekday.bin.gz`, `streets.bin.gz` y un `queries.csv` (el `--csv` de `compare_otp.dart`) con `python -m http.server 8765`, y correr `flutter run --profile -t lib/main_bench.dart`. El emulador llega a la PC en `10.0.2.2`; para un teléfono, `--dart-define=BENCH_URL=http://<ip de la PC>:8765`.
+
 ## Falta
 
-- Medirlo en un teléfono (tiempo por consulta, memoria y el armado inicial; en la PC son 280 ms).
+- Medirlo en un teléfono real (en el emulador: abrir y armar ~760 ms, ~5 ms por consulta, ~40 MB).
+- Armar el planificador en un isolate, o guardar las caminatas entre paradas en el archivo, para que abrir la app no se trabe medio segundo.
 - Comparar sábado y domingo, y otra muestra de consultas.
 - Alternativas: hoy da un solo viaje, el que llega antes. OTP da varios (menos trasbordos, menos caminata) y filtra; para mostrar lo mismo que OTP habría que copiar también eso.
 - La forma de las caminatas para dibujarlas en el mapa (el Dijkstra ya sabe por dónde va).
