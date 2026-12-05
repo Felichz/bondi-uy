@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:bondi_uy/logic/transit/raptor.dart';
+import 'package:bondi_uy/logic/transit/streets.dart';
 import 'package:bondi_uy/logic/transit/timetable.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -115,4 +116,113 @@ void main() {
     );
     expect(none, isNull);
   });
+
+  test('a walk between stops beats a slower bus to the same stop', () {
+    // L1 goes A → B → X → C; B and C are 60 m apart. Getting off at B and
+    // walking reaches C at 8:05, in time for L2 at 8:08; staying on L1
+    // reaches C at 8:10. The planner once kept the bus arrival at C and
+    // missed L2 (a stop reached by bus could not be improved by a walk in
+    // the same round).
+    const ids = ['A', 'B', 'X', 'C', 'D'];
+    final tt = Timetable(
+      stopIds: ids,
+      stopNames: ids,
+      lat: Float64List.fromList([-34.9, -34.9, -34.89, -34.9, -34.9]),
+      lng: Float64List.fromList([-56.2, -56.188, -56.188, -56.1873, -56.12]),
+      routes: const ['L1', 'L2'],
+      patterns: [
+        Pattern(0, Int32List.fromList([0, 1, 2, 3]),
+            Int32List.fromList([hm(8, 0), hm(8, 4), hm(8, 7), hm(8, 10)]),
+            Int32List.fromList([hm(8, 0), hm(8, 4), hm(8, 7), hm(8, 10)])),
+        Pattern(1, Int32List.fromList([3, 4]),
+            Int32List.fromList([hm(8, 8), hm(8, 20), hm(8, 40), hm(8, 52)]),
+            Int32List.fromList([hm(8, 8), hm(8, 20), hm(8, 40), hm(8, 52)])),
+      ],
+    );
+    final j = Router(tt).route(
+      fromLat: -34.9, fromLng: -56.2,
+      toLat: -34.9, toLng: -56.12,
+      depart: hm(7, 55),
+    )!;
+    expect(j.legs.whereType<BusLeg>().map((l) => '${l.line} ${l.from}>${l.to}'), ['L1 A>B', 'L2 C>D']);
+    expect(j.legs.whereType<BusLeg>().last.start, hm(8, 8));
+    final walk = j.legs[2] as WalkLeg;
+    expect((walk.from, walk.to), ('B', 'C'));
+    expect(walk.start, hm(8, 4));
+  });
+
+  group('streets', () {
+    // A street going east from (0) to (1), 1 km, then north to (2), 1 km.
+    // Nodes as an L; a stop at each end.
+    StreetGraph ell() {
+      const kx = 111320 * 0.8191; // meters per degree of longitude at -35
+      return StreetGraph(
+        Float64List.fromList([-35.0, -35.0, -35.0 + 1000 / 111320]),
+        Float64List.fromList([-56.0, -56.0 + 1000 / kx, -56.0 + 1000 / kx]),
+        Int32List.fromList([0, 1]),
+        Int32List.fromList([1, 2]),
+        Float32List.fromList([1000, 1000]),
+      );
+    }
+
+    test('a point snaps to the nearest street, at its place along it', () {
+      final g = ell();
+      final s = g.snap(-35.0 + 20 / 111320, -56.0 + 300 / (111320 * 0.8191))!;
+      expect(s.edge, 0);
+      expect(s.pos, closeTo(300, 2));
+      expect(s.offset, closeTo(20, 1));
+      expect(g.snap(-34.9, -56.0), isNull); // 11 km away
+    });
+
+    test('walking follows the streets, not the straight line', () {
+      final g = ell();
+      final w = g.walker();
+      final a = g.snap(-35.0, -56.0 + 900 / (111320 * 0.8191))!; // 100 m before the corner
+      final b = g.snap(-35.0 + 100 / 111320, -56.0 + 1000 / (111320 * 0.8191))!; // 100 m after
+      w.run(a, 5000);
+      expect(w.to(b), closeTo(200, 2)); // around the corner (straight: 141 m)
+      w.run(a, 150);
+      expect(w.to(b), double.infinity); // beyond the limit
+    });
+
+    test('the street graph survives encode and decode (to a meter)', () {
+      final g = ell();
+      final back = StreetGraph.decode(g.encode());
+      expect(back.nodeCount, 3);
+      expect(back.edgeCount, 2);
+      expect(back.lat[2], closeTo(g.lat[2], 1e-5));
+      expect(back.lng[1], closeTo(g.lng[1], 1e-5));
+      expect(back.elen[0], 1000);
+    });
+
+    test('the planner walks the streets to reach a stop', () {
+      // The stop is 141 m away in a straight line but 200 m by the streets
+      // (around the corner): the walk takes 200 m at 1.33 m/s.
+      final g = ell();
+      const kx = 111320 * 0.8191;
+      final tt = Timetable(
+        stopIds: const ['S', 'T'],
+        stopNames: const ['S', 'T'],
+        lat: Float64List.fromList([-35.0 + 100 / 111320, -35.0 + 900 / 111320]),
+        lng: Float64List.fromList([-56.0 + 1000 / kx, -56.0 + 1000 / kx]),
+        routes: const ['N'],
+        patterns: [
+          Pattern(0, Int32List.fromList([0, 1]),
+              Int32List.fromList([hm(8, 3), hm(8, 5)]),
+              Int32List.fromList([hm(8, 3), hm(8, 5)])),
+        ],
+      );
+      final r = Router(tt, const RouterConfig(link: 1), g);
+      final j = r.route(
+        fromLat: -35.0, fromLng: -56.0 + 900 / kx,
+        toLat: -35.0 + 900 / 111320, toLng: -56.0 + 1000 / kx,
+        depart: hm(8, 0),
+      )!;
+      final access = j.legs.first as WalkLeg;
+      expect(access.to, 'S');
+      expect(access.end - access.start, closeTo(200 / 1.33, 2));
+      expect(j.legs.whereType<BusLeg>().single.line, 'N');
+    });
+  });
 }
+

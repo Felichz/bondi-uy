@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:bondi_uy/logic/transit/raptor.dart';
+import 'package:bondi_uy/logic/transit/streets.dart';
 import 'package:bondi_uy/logic/transit/timetable.dart';
 
 /// Compares the on-device planner against OTP: same origins, destinations and
@@ -11,6 +12,10 @@ import 'package:bondi_uy/logic/transit/timetable.dart';
 ///
 ///   dart run tool/compare_otp.dart --pack build/timetable/weekday.bin \
 ///     [--otp http://localhost:8099] [--n 2000] [--date 2026-12-07] [--csv out.csv]
+///     [--streets streets.bin] [--reuse previous.csv] [--detour 1.2,1.3]
+///
+/// --reuse takes the queries and OTP's answers from a previous --csv, so
+/// changes to our planner can be measured without asking OTP again.
 ///
 /// OTP must have been built from the same GTFS, and the date must be a day
 /// the pack's service runs (a weekday for weekday.bin).
@@ -34,6 +39,8 @@ Future<void> main(List<String> args) async {
   final midnight = DateTime.parse('${date}T03:00:00Z').millisecondsSinceEpoch ~/ 1000; // UTC-3
 
   final tt = Timetable.decode(File(pack).readAsBytesSync());
+  final streetsFile = arg('--streets');
+  final streets = streetsFile == null ? null : StreetGraph.decode(File(streetsFile).readAsBytesSync());
   final rnd = math.Random(7);
   final http = HttpClient()..maxConnectionsPerHost = 4;
 
@@ -151,8 +158,16 @@ Future<void> main(List<String> args) async {
 
   for (final detour in detours) {
     final sw = Stopwatch()..start();
-    final router = Router(tt, RouterConfig(detour: detour));
-    stdout.writeln('\n=== detour ${detour.toStringAsFixed(3)}: router built in ${sw.elapsedMilliseconds} ms (${router.footpaths} footpaths)');
+    final router = Router(
+      tt,
+      RouterConfig(
+        detour: detour,
+        link: double.parse(arg('--link') ?? '0.5'),
+        maxAccess: double.parse(arg('--access') ?? '3000'),
+      ),
+      streets,
+    );
+    stdout.writeln('\n=== ${streets != null ? 'streets' : 'straight line'}, detour ${detour.toStringAsFixed(3)}: router built in ${sw.elapsedMilliseconds} ms (${router.footpaths} footpaths)');
     final results = <List<Object?>>[];
     sw
       ..reset()
