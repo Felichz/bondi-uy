@@ -92,12 +92,12 @@ class PlannerLocal implements TripPlanner {
 
       final options = <_Option>[];
       final router = await _router(dayTypeOf(today));
-      options.addAll(_rides(router, origin, destination, depart, 0));
+      options.addAll(_optionsOf(router, origin, destination, depart, 0));
       if (depart < _lateNight) {
         final yesterday = today.subtract(const Duration(days: 1));
         final before = await _router(dayTypeOf(yesterday));
         options.addAll(
-          _rides(
+          _optionsOf(
             before,
             origin,
             destination,
@@ -114,7 +114,7 @@ class PlannerLocal implements TripPlanner {
             today.day,
             3,
           ).millisecondsSinceEpoch;
-      final chosen = _better(options).take(8).toList();
+      final chosen = _undominated(options).take(8).toList();
       final trips = <PlannedTrip>[];
       for (final (i, o) in chosen.indexed) {
         trips.add(await _planned(o, i, midnight));
@@ -127,7 +127,7 @@ class PlannerLocal implements TripPlanner {
     }
   }
 
-  List<_Option> _rides(
+  List<_Option> _optionsOf(
     tr.Router router,
     Coordinate from,
     Coordinate to,
@@ -300,7 +300,7 @@ class _Option {
 
 /// The options that no other one beats: arriving no later, with no more buses
 /// and leaving no earlier, and better in one of them. Sorted by arrival.
-List<_Option> _better(List<_Option> all) {
+List<_Option> _undominated(List<_Option> all) {
   final seen = <(int, int, int)>{};
   final distinct = [
     for (final o in all)

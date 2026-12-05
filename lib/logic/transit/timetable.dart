@@ -205,7 +205,9 @@ class Timetable {
           clock = d;
         }
       }
-      patterns.add(Pattern(route, stops, arr, dep, shape: shape, headsign: headsign));
+      patterns.add(
+        Pattern(route, stops, arr, dep, shape: shape, headsign: headsign),
+      );
     }
     return Timetable(
       stopIds: ids,
@@ -221,7 +223,8 @@ class Timetable {
 class _Writer {
   final _b = BytesBuilder(copy: false);
 
-  void u32(int v) => _b.add([v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]);
+  void u32(int v) =>
+      _b.add([v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]);
 
   void uv(int v) {
     assert(v >= 0);
@@ -250,7 +253,8 @@ class _Reader {
   _Reader(this._d);
 
   int u32() {
-    final v = (_d[_i] << 24) | (_d[_i + 1] << 16) | (_d[_i + 2] << 8) | _d[_i + 3];
+    final v =
+        (_d[_i] << 24) | (_d[_i + 1] << 16) | (_d[_i + 2] << 8) | _d[_i + 3];
     _i += 4;
     return v;
   }

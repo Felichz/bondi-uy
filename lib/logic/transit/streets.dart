@@ -49,7 +49,8 @@ class StreetGraph {
     this.elen, {
     Uint8List? nodeFlags,
     Uint8List? edgeFlags,
-  }) : nodeFlags = nodeFlags ?? (Uint8List(lat.length)..fillRange(0, lat.length, real)),
+  }) : nodeFlags =
+           nodeFlags ?? (Uint8List(lat.length)..fillRange(0, lat.length, real)),
        edgeFlags = edgeFlags ?? Uint8List(eu.length) {
     final n = lat.length;
     final deg = Int32List(n + 1);
@@ -69,8 +70,10 @@ class StreetGraph {
     }
     for (var e = 0; e < eu.length; e++) {
       final a = eu[e], b = ev[e];
-      final la0 = _k(math.min(lat[a], lat[b])), la1 = _k(math.max(lat[a], lat[b]));
-      final lo0 = _k(math.min(lng[a], lng[b])), lo1 = _k(math.max(lng[a], lng[b]));
+      final la0 = _k(math.min(lat[a], lat[b])),
+          la1 = _k(math.max(lat[a], lat[b]));
+      final lo0 = _k(math.min(lng[a], lng[b])),
+          lo1 = _k(math.max(lng[a], lng[b]));
       for (var x = la0; x <= la1; x++) {
         for (var y = lo0; y <= lo1; y++) {
           _grid.putIfAbsent(x * 100003 + y, () => []).add(e);
@@ -168,7 +171,12 @@ class StreetGraph {
 
   /// The nearest piece of street within [maxOffset] meters, or null. The
   /// straight link to it counts [scale] times its length (OTP: 0).
-  Snap? snap(double plat, double plng, {double maxOffset = 400, double scale = 1}) {
+  Snap? snap(
+    double plat,
+    double plng, {
+    double maxOffset = 400,
+    double scale = 1,
+  }) {
     final kx = math.cos(plat * math.pi / 180) * 111320;
     const ky = 111320.0;
     Snap? best;
@@ -200,7 +208,9 @@ class StreetGraph {
         }
       }
     }
-    return best == null || scale == 1 ? best : Snap(best.edge, best.pos, best.offset * scale);
+    return best == null || scale == 1
+        ? best
+        : Snap(best.edge, best.pos, best.offset * scale);
   }
 
   /// A reusable search workspace (not thread safe; one per isolate).
@@ -245,7 +255,10 @@ class StreetGraph {
       }
     }
     void list(bool Function(int) f) {
-      final l = [for (var i = 0; i < n; i++) if (f(i)) i];
+      final l = [
+        for (var i = 0; i < n; i++)
+          if (f(i)) i,
+      ];
       w.uv(l.length);
       var prev = 0;
       for (final i in l) {
@@ -337,7 +350,8 @@ class Walker {
   final _hn = <int>[];
 
   Walker._(this.g, this.speed)
-    : _dist = Float64List(g.nodeCount)..fillRange(0, g.nodeCount, double.infinity),
+    : _dist = Float64List(g.nodeCount)
+        ..fillRange(0, g.nodeCount, double.infinity),
       _ang = Int16List(g.nodeCount),
       _pred = Int32List(g.nodeCount),
       _root = Uint8List(g.nodeCount);
@@ -354,8 +368,20 @@ class Walker {
     _limit = limit;
     final e = from.edge, link = from.offset / speed;
     // Along the street the point is on, towards each end.
-    _relax(g.eu[e], link + g.walkTime(e, from.pos, speed), g._first[2 * e + 1], e, true);
-    _relax(g.ev[e], link + g.walkTime(e, g.elen[e] - from.pos, speed), g._first[2 * e], e, true);
+    _relax(
+      g.eu[e],
+      link + g.walkTime(e, from.pos, speed),
+      g._first[2 * e + 1],
+      e,
+      true,
+    );
+    _relax(
+      g.ev[e],
+      link + g.walkTime(e, g.elen[e] - from.pos, speed),
+      g._first[2 * e],
+      e,
+      true,
+    );
     while (_hn.isNotEmpty) {
       final d = _hd[0], u = _hn[0];
       _pop();
@@ -368,7 +394,9 @@ class Walker {
         final v = dir == 0 ? g.ev[ed] : g.eu[ed];
         var nd = d + g.walkTime(ed, g.elen[ed], speed);
         if (realU) nd += g.turn(u, _ang[u], g._last[2 * ed + dir], speed);
-        if (nd <= limit) _relax(v, nd, realU ? g._first[2 * ed + dir] : _ang[u], ed, false);
+        if (nd <= limit) {
+          _relax(v, nd, realU ? g._first[2 * ed + dir] : _ang[u], ed, false);
+        }
       }
     }
   }
@@ -406,7 +434,8 @@ class Walker {
     }
     meters += g.eu[f.edge] == u ? f.pos : g.elen[f.edge] - f.pos;
     meters += g.eu[to.edge] == via ? to.pos : g.elen[to.edge] - to.pos;
-    final lat = Float64List(nodes.length + 2), lng = Float64List(nodes.length + 2);
+    final lat = Float64List(nodes.length + 2),
+        lng = Float64List(nodes.length + 2);
     lat[0] = flat;
     lng[0] = flng;
     for (var i = 0; i < nodes.length; i++) {
@@ -439,7 +468,8 @@ class Walker {
     }
     final f = _from!;
     if (f.edge == e) {
-      final direct = f.offset / speed + g.walkTime(e, (f.pos - to.pos).abs(), speed);
+      final direct =
+          f.offset / speed + g.walkTime(e, (f.pos - to.pos).abs(), speed);
       if (direct < d) {
         d = direct;
         via = -1;
@@ -502,7 +532,8 @@ double _metersBetween(double lat1, double lng1, double lat2, double lng2) {
 
 class _W {
   final _b = BytesBuilder(copy: false);
-  void u32(int v) => _b.add([v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]);
+  void u32(int v) =>
+      _b.add([v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]);
   void uv(int v) {
     assert(v >= 0);
     while (v >= 0x80) {
@@ -521,7 +552,8 @@ class _R {
   int _i = 0;
   _R(this._d);
   int u32() {
-    final v = (_d[_i] << 24) | (_d[_i + 1] << 16) | (_d[_i + 2] << 8) | _d[_i + 3];
+    final v =
+        (_d[_i] << 24) | (_d[_i + 1] << 16) | (_d[_i + 2] << 8) | _d[_i + 3];
     _i += 4;
     return v;
   }

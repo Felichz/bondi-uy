@@ -169,37 +169,51 @@ class Router {
 
     final g = streets;
     if (g != null) {
-      _stopSnap = [for (var s = 0; s < n; s++) g.snap(tt.lat[s], tt.lng[s], maxOffset: 300, scale: cfg.link)];
+      _stopSnap = [
+        for (var s = 0; s < n; s++)
+          g.snap(tt.lat[s], tt.lng[s], maxOffset: 300, scale: cfg.link),
+      ];
       _wa = g.walker();
       _wb = g.walker();
     }
+    _buildFootpaths();
+  }
 
-    // Walks between stops, as OTP builds them (DirectTransferGenerator with
-    // PatternConsideringNearbyStopFinder): of the stops within reach, for
-    // each line pattern only the nearest one where it can be boarded. The
-    // stop itself counts (so no walk to another stop of a pattern that
-    // already passes here), but gets no walk.
+  /// Walks between stops, as OTP builds them (DirectTransferGenerator with
+  /// PatternConsideringNearbyStopFinder): of the stops within reach, for each
+  /// line pattern only the nearest one where it can be boarded. The stop
+  /// itself counts (so no walk to another stop of a pattern that already
+  /// passes here), but gets no walk.
+  void _buildFootpaths() {
+    final n = tt.stopCount;
     final start = Int32List(n + 1);
     final to = <int>[], sec = <int>[];
-    final bestFor = Int32List(tt.patterns.length)..fillRange(0, tt.patterns.length, -1);
+    final bestFor = Int32List(tt.patterns.length)
+      ..fillRange(0, tt.patterns.length, -1);
     final bestSec = Float64List(tt.patterns.length);
     for (var s = 0; s < n; s++) {
       start[s] = to.length;
       final snap = _stopSnap?[s];
       if (snap != null) _wa!.run(snap, cfg.maxTransfer);
       final touched = <int>[];
-      for (final (t, d) in _near(tt.lat[s], tt.lng[s], cfg.maxTransfer * cfg.walkSpeed)) {
+      for (final (t, d) in _near(
+        tt.lat[s],
+        tt.lng[s],
+        cfg.maxTransfer * cfg.walkSpeed,
+      )) {
         final other = _stopSnap?[t];
-        final secs = t == s
-            ? 0.0
-            : snap != null && other != null
-            ? _wa!.to(other)
-            : d * cfg.detour / cfg.walkSpeed;
+        final secs =
+            t == s
+                ? 0.0
+                : snap != null && other != null
+                ? _wa!.to(other)
+                : d * cfg.detour / cfg.walkSpeed;
         if (secs > cfg.maxTransfer) continue;
         final ps = _servingPattern[t], ip = _servingPos[t];
         for (var j = 0; j < ps.length; j++) {
           final k = ps[j];
-          if (ip[j] == tt.patterns[k].length - 1) continue; // can't board at the end
+          // Can't board at the end.
+          if (ip[j] == tt.patterns[k].length - 1) continue;
           if (bestFor[k] < 0) {
             touched.add(k);
           } else if (bestSec[k] <= secs) {
@@ -229,7 +243,8 @@ class Router {
 
   /// The walks from stop [s] to other stops: (stop, seconds).
   List<(int, int)> footpathsFrom(int s) => [
-    for (var e = _footStart[s]; e < _footStart[s + 1]; e++) (_footTo[e], _footSec[e]),
+    for (var e = _footStart[s]; e < _footStart[s + 1]; e++)
+      (_footTo[e], _footSec[e]),
   ];
 
   int _key(double lat, double lng) =>
@@ -242,11 +257,20 @@ class Router {
   /// or from them to it, within maxAccess seconds, and the point's place on
   /// the streets. With streets, [w] keeps the search (up to [limit] seconds)
   /// for the direct walk.
-  (List<(int, double)>, Snap?) _reach(double lat, double lng, Walker? w, double limit) {
+  (List<(int, double)>, Snap?) _reach(
+    double lat,
+    double lng,
+    Walker? w,
+    double limit,
+  ) {
     final snap = w == null ? null : streets!.snap(lat, lng, scale: cfg.link);
     final out = <(int, double)>[];
     if (snap == null) {
-      for (final (s, d) in _near(lat, lng, cfg.maxAccess * cfg.walkSpeed / cfg.detour)) {
+      for (final (s, d) in _near(
+        lat,
+        lng,
+        cfg.maxAccess * cfg.walkSpeed / cfg.detour,
+      )) {
         out.add((s, _straightSec(d)));
       }
     } else {
@@ -266,10 +290,19 @@ class Router {
 
   /// Stops within [radius] meters (straight line) of a point, with distances.
   List<(int, double)> _near(double lat, double lng, double radius) {
-    final dLat = radius / 111320, dLng = radius / (111320 * math.cos(lat * math.pi / 180));
+    final dLat = radius / 111320,
+        dLng = radius / (111320 * math.cos(lat * math.pi / 180));
     final out = <(int, double)>[];
-    for (var a = ((lat - dLat) / _cell).floor(); a <= ((lat + dLat) / _cell).floor(); a++) {
-      for (var b = ((lng - dLng) / _cell).floor(); b <= ((lng + dLng) / _cell).floor(); b++) {
+    for (
+      var a = ((lat - dLat) / _cell).floor();
+      a <= ((lat + dLat) / _cell).floor();
+      a++
+    ) {
+      for (
+        var b = ((lng - dLng) / _cell).floor();
+        b <= ((lng + dLng) / _cell).floor();
+        b++
+      ) {
         for (final s in _grid[a * 100003 + b] ?? const <int>[]) {
           final d = meters(lat, lng, tt.lat[s], tt.lng[s]);
           if (d <= radius) out.add((s, d));
@@ -322,7 +355,9 @@ class Router {
       // The walk competes with the first run's buses only: later runs have
       // no bus to beat, and would list a walk that starts later for nothing.
       final walk = s.walkArrival;
-      if (walk != null && run == 0) found.add(Journey(walk, [WalkLeg(from, walk, null, null)]));
+      if (walk != null && run == 0) {
+        found.add(Journey(walk, [WalkLeg(from, walk, null, null)]));
+      }
       final rides = <Journey>[];
       for (final c in s.cands) {
         final j = s.build(c);
@@ -343,19 +378,21 @@ class Router {
       from = earliest.legs.whereType<BusLeg>().first.start + step;
     }
     out.sort(
-      (a, b) => a.arrival != b.arrival
-          ? a.arrival.compareTo(b.arrival)
-          : a.buses.compareTo(b.buses),
+      (a, b) =>
+          a.arrival != b.arrival
+              ? a.arrival.compareTo(b.arrival)
+              : a.buses.compareTo(b.buses),
     );
     return out;
   }
 
-  static String _optionKey(Journey j) => j.buses == 0
-      ? 'walk'
-      : [
-          for (final l in j.legs)
-            if (l is BusLeg) '${l.line}:${l.from}>${l.to}@${l.start}',
-        ].join('|');
+  static String _optionKey(Journey j) =>
+      j.buses == 0
+          ? 'walk'
+          : [
+            for (final l in j.legs)
+              if (l is BusLeg) '${l.line}:${l.from}>${l.to}@${l.start}',
+          ].join('|');
 
   /// One earliest-arrival search from a point (see [route]).
   _Search _search(
@@ -366,22 +403,11 @@ class Router {
     int depart,
   ) {
     final n = tt.stopCount;
-    const inf = 1 << 30;
     final rounds = cfg.maxRounds;
 
-    // Per round k: the best arrival at each stop with at most k buses (tau)
-    // and how it was reached: 0 = same as round k-1, 1 = bus, 2 = walking from
-    // another stop (pa), 3 = walking from the origin. The arrival *by bus* is
-    // kept apart (bus, with its trip in bpa/bpb/bpc): walks to other stops
-    // start from it, even when a walk then reaches this stop earlier.
-    final tau = List.generate(rounds + 1, (_) => Int32List(n)..fillRange(0, n, inf));
-    final how = List.generate(rounds + 1, (_) => Uint8List(n));
-    final pa = List.generate(rounds + 1, (_) => Int32List(n)); // walked from stop
-    final bus = List.generate(rounds + 1, (_) => Int32List(n)..fillRange(0, n, inf));
-    final bpa = List.generate(rounds + 1, (_) => Int32List(n)); // pattern
-    final bpb = List.generate(rounds + 1, (_) => Int32List(n)); // trip
-    final bpc = List.generate(rounds + 1, (_) => Int32List(n)); // boarding position
-    final best = Int32List(n)..fillRange(0, n, inf);
+    final l = _Labels(rounds, n);
+    final tau = l.tau, how = l.how, bus = l.bus;
+    final best = Int32List(n)..fillRange(0, n, _inf);
 
     final straight = meters(fromLat, fromLng, toLat, toLng);
 
@@ -393,7 +419,7 @@ class Router {
     final (fromStops, fromSnap) = _reach(fromLat, fromLng, _wa, cfg.maxAccess);
 
     // The arrival by the best option so far: later rounds must beat it.
-    var bound = inf;
+    var bound = _inf;
     final cands = <_Cand>[];
 
     var marked = <int>[];
@@ -401,7 +427,7 @@ class Router {
       final t = depart + secs.ceil();
       tau[0][s] = t;
       best[s] = t;
-      how[0][s] = 3;
+      how[0][s] = _byAccess;
       marked.add(s);
     }
 
@@ -428,28 +454,28 @@ class Router {
 
       final improved = <int>[];
       final slack = k > 1 ? cfg.transferSlack : 0;
-      for (final k2 in touched) {
-        final p = tt.patterns[k2];
+      for (final pi in touched) {
+        final p = tt.patterns[pi];
         final len = p.length;
         var trip = -1, boardAt = 0;
-        for (var i = queue[k2]; i < len; i++) {
+        for (var i = queue[pi]; i < len; i++) {
           final s = p.stops[i];
           if (trip >= 0) {
             final a = p.arr[trip * len + i];
             if (a < best[s] && a < bound) {
               best[s] = a;
               cur[s] = a;
-              how[k][s] = 1;
+              how[k][s] = _byBus;
               kbus[s] = a;
-              bpa[k][s] = k2;
-              bpb[k][s] = trip;
-              bpc[k][s] = boardAt;
+              l.busPattern[k][s] = pi;
+              l.busTrip[k][s] = trip;
+              l.busBoard[k][s] = boardAt;
               improved.add(s);
             }
           }
           // Can we board here (earlier than the trip we are on)?
-          final ready = prev[s] == inf ? inf : prev[s] + slack;
-          if (ready < inf) {
+          final ready = prev[s] == _inf ? _inf : prev[s] + slack;
+          if (ready < _inf) {
             final t = _firstTrip(p, i, ready, trip < 0 ? p.trips : trip);
             if (t >= 0) {
               trip = t;
@@ -469,15 +495,15 @@ class Router {
           if (a < best[t] && a < bound) {
             best[t] = a;
             cur[t] = a;
-            how[k][t] = 2;
-            pa[k][t] = s;
+            how[k][t] = _byWalk;
+            l.walkedFrom[k][t] = s;
             all.add(t);
           }
         }
       }
 
       // The best arrival at the destination through a stop of this round.
-      var roundArr = inf, roundStop = -1;
+      var roundArr = _inf, roundStop = -1;
       for (final s in all) {
         final e = egress[s];
         if (e == null) continue;
@@ -497,7 +523,10 @@ class Router {
     // Walking all the way, if it can still beat the buses (it can't be
     // faster than the straight line).
     int? walkArrival;
-    final directLimit = math.min(cfg.maxDirectWalk, (bound - depart).toDouble());
+    final directLimit = math.min(
+      cfg.maxDirectWalk,
+      (bound - depart).toDouble(),
+    );
     if (straight / cfg.walkSpeed < directLimit) {
       double t;
       if (fromSnap != null && toSnap != null) {
@@ -513,22 +542,14 @@ class Router {
 
     return _Search(
       this,
-      depart,
-      fromLat,
-      fromLng,
-      toLat,
-      toLng,
-      fromSnap,
-      toSnap,
-      cands,
-      walkArrival,
-      tau,
-      how,
-      pa,
-      bus,
-      bpa,
-      bpb,
-      bpc,
+      depart: depart,
+      from: (fromLat, fromLng),
+      to: (toLat, toLng),
+      fromSnap: fromSnap,
+      toSnap: toSnap,
+      cands: cands,
+      walkArrival: walkArrival,
+      labels: l,
     );
   }
 
@@ -549,6 +570,35 @@ class Router {
   }
 }
 
+const _inf = 1 << 30;
+
+// How a stop was reached in a round (_Labels.how).
+const _inherited = 0; // as in the round before
+const _byBus = 1;
+const _byWalk = 2; // from another stop, after a bus (_Labels.walkedFrom)
+const _byAccess = 3; // walking from the origin
+
+/// The labels of a search, per round k: the best arrival at each stop with at
+/// most k buses ([tau]) and how it was reached ([how]). The arrival *by bus*
+/// is kept apart ([bus], with its trip): walks to other stops start from it,
+/// even when a walk then reaches the same stop earlier.
+class _Labels {
+  final List<Int32List> tau, bus, walkedFrom, busPattern, busTrip, busBoard;
+  final List<Uint8List> how;
+
+  _Labels(int rounds, int n)
+    : tau = _rows(rounds, n, _inf),
+      bus = _rows(rounds, n, _inf),
+      walkedFrom = _rows(rounds, n, 0),
+      busPattern = _rows(rounds, n, 0),
+      busTrip = _rows(rounds, n, 0),
+      busBoard = _rows(rounds, n, 0),
+      how = List.generate(rounds + 1, (_) => Uint8List(n));
+
+  static List<Int32List> _rows(int rounds, int n, int fill) =>
+      List.generate(rounds + 1, (_) => Int32List(n)..fillRange(0, n, fill));
+}
+
 /// Distance in meters between two points (equirectangular: fine for a city).
 double meters(double lat1, double lng1, double lat2, double lng2) {
   const k = 111320.0;
@@ -561,7 +611,7 @@ double meters(double lat1, double lng1, double lat2, double lng2) {
 class _Search {
   final Router r;
   final int depart;
-  final double fromLat, fromLng, toLat, toLng;
+  final (double, double) from, to;
   final Snap? fromSnap, toSnap;
 
   /// The rounds that improved the destination's arrival, fewest buses first.
@@ -570,41 +620,40 @@ class _Search {
   /// Arrival by walking all the way, if that beats every ride.
   final int? walkArrival;
 
-  final List<Int32List> tau, bus, pa, bpa, bpb, bpc;
-  final List<Uint8List> how;
+  final _Labels labels;
 
   _Search(
-    this.r,
-    this.depart,
-    this.fromLat,
-    this.fromLng,
-    this.toLat,
-    this.toLng,
-    this.fromSnap,
-    this.toSnap,
-    this.cands,
-    this.walkArrival,
-    this.tau,
-    this.how,
-    this.pa,
-    this.bus,
-    this.bpa,
-    this.bpb,
-    this.bpc,
-  );
+    this.r, {
+    required this.depart,
+    required this.from,
+    required this.to,
+    required this.fromSnap,
+    required this.toSnap,
+    required this.cands,
+    required this.walkArrival,
+    required this.labels,
+  });
 
   /// The journey of candidate [c] (its walks have no geometry yet).
   Journey? build(_Cand c) {
     final tt = r.tt;
+    final l = labels, tau = l.tau, how = l.how, bus = l.bus;
     final legs = <Leg>[
-      WalkLeg(tau[c.round][c.stop], c.arrival, tt.stopIds[c.stop], null, fromStop: c.stop),
+      WalkLeg(
+        tau[c.round][c.stop],
+        c.arrival,
+        tt.stopIds[c.stop],
+        null,
+        fromStop: c.stop,
+      ),
     ];
     var k = c.round, s = c.stop;
 
     // The bus that reached s in round k; continues from where it was boarded.
     void busLeg() {
-      final p = tt.patterns[bpa[k][s]];
-      final len = p.length, trip = bpb[k][s], at = bpc[k][s];
+      final pattern = l.busPattern[k][s];
+      final p = tt.patterns[pattern];
+      final len = p.length, trip = l.busTrip[k][s], at = l.busBoard[k][s];
       var alight = at;
       for (var i = at + 1; i < len; i++) {
         if (p.stops[i] == s && p.arr[trip * len + i] == bus[k][s]) {
@@ -620,7 +669,7 @@ class _Search {
           tt.stopIds[p.stops[at]],
           tt.stopIds[s],
           alight - at,
-          pattern: bpa[k][s],
+          pattern: pattern,
           trip: trip,
           board: at,
           alight: alight,
@@ -632,13 +681,13 @@ class _Search {
 
     while (k >= 0) {
       final h = how[k][s];
-      if (h == 0) {
+      if (h == _inherited) {
         k--;
-      } else if (h == 3) {
+      } else if (h == _byAccess) {
         legs.add(WalkLeg(depart, tau[0][s], null, tt.stopIds[s], toStop: s));
         return Journey(c.arrival, legs.reversed.toList());
-      } else if (h == 2) {
-        final from = pa[k][s];
+      } else if (h == _byWalk) {
+        final from = l.walkedFrom[k][s];
         legs.add(
           WalkLeg(
             bus[k][from],
@@ -659,15 +708,15 @@ class _Search {
   }
 
   /// [j] with the street geometry of each of its walks.
-  Journey withPaths(Journey j) => Journey(j.arrival, [
-    for (final l in j.legs) l is WalkLeg ? _walk(l) : l,
-  ]);
+  Journey withPaths(Journey j) =>
+      Journey(j.arrival, [for (final l in j.legs) l is WalkLeg ? _walk(l) : l]);
 
   WalkLeg _walk(WalkLeg leg) {
     final tt = r.tt;
     final a = leg.fromStop, b = leg.toStop;
-    final alat = a < 0 ? fromLat : tt.lat[a], alng = a < 0 ? fromLng : tt.lng[a];
-    final blat = b < 0 ? toLat : tt.lat[b], blng = b < 0 ? toLng : tt.lng[b];
+    final alat = a < 0 ? from.$1 : tt.lat[a],
+        alng = a < 0 ? from.$2 : tt.lng[a];
+    final blat = b < 0 ? to.$1 : tt.lat[b], blng = b < 0 ? to.$2 : tt.lng[b];
     final aSnap = a < 0 ? fromSnap : r._stopSnap?[a];
     final bSnap = b < 0 ? toSnap : r._stopSnap?[b];
     final limit = (leg.end - leg.start + 5).toDouble();
@@ -694,7 +743,15 @@ class _Search {
         Float64List.fromList([alng, blng]),
         meters(alat, alng, blat, blng) * r.cfg.detour,
       );
-      return WalkLeg(leg.start, leg.end, leg.from, leg.to, fromStop: a, toStop: b, path: straightPath);
+      return WalkLeg(
+        leg.start,
+        leg.end,
+        leg.from,
+        leg.to,
+        fromStop: a,
+        toStop: b,
+        path: straightPath,
+      );
     }
     final n = sp.lat.length;
     final lat = Float64List(n + 2), lng = Float64List(n + 2);
@@ -707,7 +764,8 @@ class _Search {
       lat[i + 1] = sp.lat[j];
       lng[i + 1] = sp.lng[j];
     }
-    final total = meters(alat, alng, lat[1], lng[1]) +
+    final total =
+        meters(alat, alng, lat[1], lng[1]) +
         sp.meters +
         meters(lat[n], lng[n], blat, blng);
     return WalkLeg(
@@ -721,4 +779,3 @@ class _Search {
     );
   }
 }
-
