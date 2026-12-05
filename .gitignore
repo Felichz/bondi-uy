@@ -51,6 +51,7 @@ app.*.map.json
 !/assets/data/stops.geojson
 !/assets/demo/
 !/assets/fonts/
+!/assets/planner/
 
 node_modules/
 

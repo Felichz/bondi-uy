@@ -4,9 +4,12 @@
 // (invokes AppActions). Everything else is internal to the logic.
 //
 // Execution mode (`--dart-define=BONDI_MODO=...`):
-//   real      phone GPS + our backend (`BACKEND_URL`: OTP, the Intendencia's
-//             buses, address search). Without it, OTP at `OTP_URL`, public
-//             Photon and no live buses (development) (default)
+//   real      phone GPS. Trips are planned on the phone (assets/planner, see
+//             docs/planner.md); with `--dart-define=PLANNER=otp` they come
+//             from OTP: `BACKEND_URL` if set (through our backend), else
+//             `OTP_URL`. The buses and address search use `BACKEND_URL` when
+//             it is set, and public Photon and no live buses otherwise
+//             (development) (default)
 //   demo      no servers: real trips recorded from Malvín to several
 //             destinations, the user and the buses move on their own, with
 //             time accelerated (default on the web). Reports its calls
@@ -32,6 +35,7 @@ import 'services/places.dart';
 import 'services/backend.dart';
 import 'services/otp.dart';
 import 'services/gps_location.dart';
+import 'services/local_planner.dart';
 import 'simulation/demo.dart';
 import 'simulation/recording.dart';
 import 'simulation/simulated_world.dart';
@@ -56,6 +60,10 @@ const fixtureRecorded = 'test/fixtures/trip_saldanha_plaza_otp_v2.json';
 
 final appModeProvider = Provider<AppMode>((_) => modeFromEnvironment());
 
+/// `--dart-define=PLANNER=otp`: the real mode plans trips with OTP instead of
+/// the on-device planner.
+const plannerOtp = String.fromEnvironment('PLANNER') == 'otp';
+
 /// Calls between pieces, demo only (not listening to them costs nothing).
 final tracesLogicProvider = Provider<Traces?>((ref) {
   if (ref.watch(appModeProvider) != AppMode.demo) return null;
@@ -75,7 +83,10 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
       if (backend) warmBackend(backendUrl);
       final foreground = _foreground(ref);
       return AppController(
-        planner: backend ? PlannerOtp.backend(backendUrl) : PlannerOtp(),
+        planner:
+            plannerOtp
+                ? (backend ? PlannerOtp.backend(backendUrl) : PlannerOtp())
+                : PlannerLocal(catalog: catalog),
         arrivals:
             backend
                 ? ForegroundArrivals(BackendArrivals(backendUrl), foreground)

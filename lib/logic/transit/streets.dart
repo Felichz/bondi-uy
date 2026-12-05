@@ -206,6 +206,13 @@ class StreetGraph {
   /// A reusable search workspace (not thread safe; one per isolate).
   Walker walker([double speed = 1.33]) => Walker._(this, speed);
 
+  /// Where a snapped point is, in degrees.
+  (double, double) pointAt(Snap s) {
+    final a = eu[s.edge], b = ev[s.edge];
+    final t = elen[s.edge] > 0 ? s.pos / elen[s.edge] : 0.0;
+    return (lat[a] + (lat[b] - lat[a]) * t, lng[a] + (lng[b] - lng[a]) * t);
+  }
+
   // --- wire format -------------------------------------------------------
 
   static const _magic = 0x53545233; // "STR3"
@@ -305,6 +312,14 @@ class Snap {
   const Snap(this.edge, this.pos, this.offset);
 }
 
+/// A walk over the streets between two snapped points: the points on the
+/// streets, both ends included, and the meters walked along them.
+class StreetPath {
+  final Float64List lat, lng;
+  final double meters;
+  const StreetPath._(this.lat, this.lng, this.meters);
+}
+
 /// Walking times (seconds) from one point, by Dijkstra over the streets.
 class Walker {
   final StreetGraph g;
@@ -312,6 +327,7 @@ class Walker {
   final Float64List _dist;
   final Int16List _ang; // bearing where the street being walked started
   final Int32List _pred; // edge we arrived by
+  final Uint8List _root; // 1: reached straight from the origin point
   final _touched = <int>[];
   Snap? _from;
   double _limit = 0;
@@ -323,7 +339,8 @@ class Walker {
   Walker._(this.g, this.speed)
     : _dist = Float64List(g.nodeCount)..fillRange(0, g.nodeCount, double.infinity),
       _ang = Int16List(g.nodeCount),
-      _pred = Int32List(g.nodeCount);
+      _pred = Int32List(g.nodeCount),
+      _root = Uint8List(g.nodeCount);
 
   /// Walking times from [from] to every node within [limit] seconds.
   void run(Snap from, double limit) {
@@ -337,8 +354,8 @@ class Walker {
     _limit = limit;
     final e = from.edge, link = from.offset / speed;
     // Along the street the point is on, towards each end.
-    _relax(g.eu[e], link + g.walkTime(e, from.pos, speed), g._first[2 * e + 1], e);
-    _relax(g.ev[e], link + g.walkTime(e, g.elen[e] - from.pos, speed), g._first[2 * e], e);
+    _relax(g.eu[e], link + g.walkTime(e, from.pos, speed), g._first[2 * e + 1], e, true);
+    _relax(g.ev[e], link + g.walkTime(e, g.elen[e] - from.pos, speed), g._first[2 * e], e, true);
     while (_hn.isNotEmpty) {
       final d = _hd[0], u = _hn[0];
       _pop();
@@ -351,7 +368,7 @@ class Walker {
         final v = dir == 0 ? g.ev[ed] : g.eu[ed];
         var nd = d + g.walkTime(ed, g.elen[ed], speed);
         if (realU) nd += g.turn(u, _ang[u], g._last[2 * ed + dir], speed);
-        if (nd <= limit) _relax(v, nd, realU ? g._first[2 * ed + dir] : _ang[u], ed);
+        if (nd <= limit) _relax(v, nd, realU ? g._first[2 * ed + dir] : _ang[u], ed, false);
       }
     }
   }
@@ -359,8 +376,54 @@ class Walker {
   /// Walking seconds from the last [run]'s origin to [to] (infinity if it is
   /// beyond the limit).
   double to(Snap to) {
+    final d = _arrival(to).$1;
+    return d <= _limit ? d : double.infinity;
+  }
+
+  /// The streets walked from the last [run]'s origin to [to] (the route [to]
+  /// measures), or null if it is beyond the limit.
+  StreetPath? pathTo(Snap to) {
+    final (secs, via) = _arrival(to);
+    if (secs > _limit) return null;
+    final f = _from!;
+    final (flat, flng) = g.pointAt(f);
+    final (tlat, tlng) = g.pointAt(to);
+    if (via < 0) {
+      return StreetPath._(
+        Float64List.fromList([flat, tlat]),
+        Float64List.fromList([flng, tlng]),
+        (f.pos - to.pos).abs(),
+      );
+    }
+    // Back from the node [via] to the node where the origin's street was left.
+    final nodes = <int>[via];
+    var meters = 0.0, u = via;
+    while (_root[u] == 0) {
+      final e = _pred[u];
+      meters += g.elen[e];
+      u = g._other(e, u);
+      nodes.add(u);
+    }
+    meters += g.eu[f.edge] == u ? f.pos : g.elen[f.edge] - f.pos;
+    meters += g.eu[to.edge] == via ? to.pos : g.elen[to.edge] - to.pos;
+    final lat = Float64List(nodes.length + 2), lng = Float64List(nodes.length + 2);
+    lat[0] = flat;
+    lng[0] = flng;
+    for (var i = 0; i < nodes.length; i++) {
+      lat[i + 1] = g.lat[nodes[nodes.length - 1 - i]];
+      lng[i + 1] = g.lng[nodes[nodes.length - 1 - i]];
+    }
+    lat[nodes.length + 1] = tlat;
+    lng[nodes.length + 1] = tlng;
+    return StreetPath._(lat, lng, meters);
+  }
+
+  /// Seconds from the origin to [to] (the last link included), and the node
+  /// the target's street is entered by (-1: the point is on the origin's own
+  /// street and walked directly).
+  (double, int) _arrival(Snap to) {
     final e = to.edge;
-    var d = double.infinity;
+    var d = double.infinity, via = -1;
     // Into the edge from either end (unless we came along it: then the other
     // end is the one that passes by the point first).
     for (var dir = 0; dir < 2; dir++) {
@@ -369,20 +432,29 @@ class Walker {
       final part = dir == 0 ? to.pos : g.elen[e] - to.pos;
       var t = _dist[u] + g.walkTime(e, part, speed);
       if (g.isReal(u)) t += g.turn(u, _ang[u], g._last[2 * e + dir], speed);
-      if (t < d) d = t;
+      if (t < d) {
+        d = t;
+        via = u;
+      }
     }
     final f = _from!;
-    if (f.edge == e) d = math.min(d, f.offset / speed + g.walkTime(e, (f.pos - to.pos).abs(), speed));
-    d += to.offset / speed;
-    return d <= _limit ? d : double.infinity;
+    if (f.edge == e) {
+      final direct = f.offset / speed + g.walkTime(e, (f.pos - to.pos).abs(), speed);
+      if (direct < d) {
+        d = direct;
+        via = -1;
+      }
+    }
+    return (d + to.offset / speed, via);
   }
 
-  void _relax(int v, double d, int ang, int pred) {
+  void _relax(int v, double d, int ang, int pred, bool root) {
     if (d >= _dist[v]) return;
     if (_dist[v] == double.infinity) _touched.add(v);
     _dist[v] = d;
     _ang[v] = ang;
     _pred[v] = pred;
+    _root[v] = root ? 1 : 0;
     _push(d, v);
   }
 

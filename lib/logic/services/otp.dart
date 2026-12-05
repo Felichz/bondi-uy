@@ -281,7 +281,7 @@ Stop? _stop(Object? place) {
   if (c == null || gtfsId == null) return null;
   return Stop(
     id: gtfsId.split(':').last,
-    name: _nameStop(
+    name: normalizedStopName(
       (stop?['name'] as String?) ?? (place['name'] as String?) ?? '',
     ),
     coordinate: c,
@@ -295,7 +295,7 @@ Stop? _stopOfStop(Map<String, dynamic> s) {
   if (gtfsId == null || lat == null || lon == null) return null;
   return Stop(
     id: gtfsId.split(':').last,
-    name: _nameStop(s['name'] as String? ?? ''),
+    name: normalizedStopName(s['name'] as String? ?? ''),
     coordinate: Coordinate(lat, lon),
   );
 }
@@ -316,7 +316,7 @@ List<Coordinate> _geometry(
 
 /// Montevideo's GTFS names come in "Title Case" with connectors in upper
 /// case ("Av 18 De Julio Y Andes"). The connectors are normalized.
-String _nameStop(String raw) {
+String normalizedStopName(String raw) {
   const lesser = {'De', 'Del', 'La', 'Las', 'Los', 'Y', 'E', 'El'};
   final parts = raw.trim().split(RegExp(r'\s+'));
   return [

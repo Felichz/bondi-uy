@@ -4,14 +4,17 @@ Un planificador de viajes que corre en la app, sin OTP ni servidor, y que da los
 
 | Archivo | Qué tiene | Tamaño (gzip) |
 |---|---|---|
-| Horarios de un tipo de día (`weekday.bin`, `saturday.bin`, `sunday.bin`) | paradas, líneas y todos los viajes de ese día, del GTFS de la Intendencia | 175 / 142 / 126 KB |
-| Calles (`streets.bin`) | las calles por las que se puede caminar, del recorte de OSM de `backend/otp` | 340 KB |
+| Horarios de un tipo de día (`weekday.bin.gz`, `saturday.bin.gz`, `sunday.bin.gz`) | paradas, líneas y todos los viajes de ese día, del GTFS de la Intendencia; cada patrón guarda su forma (`shape_id`) y su cartel (`trip_headsign`) | 184 / 152 / 135 KB |
+| Calles (`streets.bin.gz`) | las calles por las que se puede caminar, del recorte de OSM de `backend/otp` | 348 KB |
+
+Los archivos que usa la app están en `assets/planner/` (los horarios de `build/timetable/*.bin.gz` y las calles de `build/streets.bin.gz`, copiados).
 
 El código está en `lib/logic/transit/`:
 
 - `timetable.dart`: el formato de los horarios. Los viajes de una línea que paran en las mismas paradas forman un *patrón*; la mayoría de los viajes de un patrón tarda lo mismo entre paradas, así que esos tiempos se guardan una vez y cada viaje es solo "plantilla + hora de salida".
 - `streets.dart`: el grafo de calles y las caminatas, calculadas como las calcula OTP (ver abajo).
-- `raptor.dart`: la búsqueda (RAPTOR). En la vuelta *k* encuentra a dónde se llega con *k* buses, recorriendo cada patrón una vez. Devuelve el viaje que llega más temprano, con sus tramos.
+- `raptor.dart`: la búsqueda (RAPTOR). En la vuelta *k* encuentra a dónde se llega con *k* buses, recorriendo cada patrón una vez. `route()` devuelve el viaje que llega más temprano; `routeOptions()` devuelve varias opciones (ver "Alternativas").
+- `lib/logic/services/local_planner.dart`: `PlannerLocal`, el `TripPlanner` de la app. Arma los viajes con la misma forma que `interpretPlanOtp` (ver "En la app").
 
 ## Armar los archivos
 
@@ -36,7 +39,7 @@ OTP saca algunos itinerarios antes de responder: los que caminan mucho o cuestan
 | hasta 1 min | 98,7 % |
 | hasta 5 min | 99,5 % |
 
-En las 2000 consultas encontramos viaje los dos. Una consulta tarda ~5 ms en la PC; armar el planificador al abrir (unir las paradas a las calles y calcular las caminatas entre paradas) tarda ~280 ms.
+En las 2000 consultas encontramos viaje los dos. Una consulta tarda ~4 ms en la PC; armar el planificador al abrir (unir las paradas a las calles y calcular las caminatas entre paradas) tarda ~260 ms. Desde la versión con alternativas (abajo), las mismas consultas con `routeOptions` tardan ~17 ms en la PC y dan 5 opciones cada una; la primera es la misma hora de llegada que `route()` en las 2000.
 
 Contra lo que OTP *muestra* (con filtros), el 93,6 % llega a ±1 min. La diferencia con la tabla es la de los filtros: a veces damos un viaje que llega antes y OTP no lo muestra porque camina más o hace más trasbordos.
 
@@ -64,6 +67,26 @@ Leído del código de OTP 2.7.0 (commit `b001f6a`); `lib/logic/transit/streets.d
 - **Caminatas entre paradas**: hasta 10 min (el `maxTransferDuration` del grafo). De todas las paradas a esa distancia, para cada línea (patrón) se guarda solo la más cercana donde se puede subir; la parada misma cuenta, así que no hay caminata a otra parada de una línea que ya pasa por ahí. Con eso son 35.600 caminatas en vez de 128.000.
 - **Trasbordo**: cada bus después del primero necesita 2 min de margen, también en la misma parada.
 - **Caminar todo el viaje**: hasta 4 h.
+
+## Alternativas
+
+`routeOptions()` devuelve varias opciones, como OTP. Así funciona:
+
+- Una búsqueda da, para cada vuelta *k* (con *k* buses), la mejor llegada. Una vuelta cuenta solo si llega **antes** que todas las de menos buses: si con un bus se llega a las 8:40, con dos buses solo importa si llega antes de las 8:40.
+- Si la caminata de todo el viaje llega antes que los buses, también es una opción (no se listan caminatas que empiecen más tarde).
+- Después se vuelve a buscar desde 60 s después del primer bus de la opción que llega más temprano, para tener salidas más tarde. Se repite hasta 6 veces y se queda con 5 opciones sin repetir (mismos buses = misma opción).
+- Cada caminata lleva su geometría (la polilínea por las calles, y su distancia en metros). Se calcula solo para las opciones que se devuelven: la búsqueda en sí no la necesita.
+
+En `PlannerLocal` se descartan las opciones que otra supera en las tres cosas que le importan al pasajero: llega antes o igual, con no más buses, y sale más tarde o igual (la salida es la última hora para llegar al primer bus).
+
+## En la app
+
+`PlannerLocal` (`lib/logic/services/local_planner.dart`) es el planificador del modo real. Es el predeterminado; `--dart-define=PLANNER=otp` vuelve a OTP (con `BACKEND_URL`, por el backend, como antes). Con eso:
+
+- **Día.** Lunes a viernes, `weekday`; sábado, `saturday`; domingo, `sunday`. Los feriados de fecha fija (1/1, 1/5, 18/7, 25/8, 25/12) usan el horario de domingo. Carnaval, la Semana de Turismo y los feriados que se mueven no están (habría que agregarlos a mano).
+- **Después de medianoche.** Entre las 00:00 y las 03:00 también se busca en el día anterior, desde la hora + 24 h: el último bus del domingo puede salir a las 00:50 del lunes. Las opciones de los dos días se mezclan y se descartan las que otra supera.
+- **Forma de los viajes.** Igual que OTP: caminata, espera, bus, caminata; las caminatas de menos de 15 m (un trasbordo en la misma parada) se descartan; el bus sigue la forma GTFS de su patrón entre la parada de subida y la de bajada (un tramo de la forma, cortado en los puntos más cercanos a cada parada); `shapeByLeg` tiene el `shape_id` sin prefijo. Como en OTP, el viaje empieza a la hora en que hay que salir para llegar justo al primer bus (no a la hora pedida), así que no hay espera en la primera parada. Si RAPTOR camina a otra parada y de ahí al destino, para el usuario es una sola caminata.
+- **Carga.** Los archivos se abren y el `Router` se arma en un isolate (`compute`), la primera vez que hace falta cada tipo de día; el de hoy, al crear el planificador. Cada tipo de día tiene su propio `Router` y, con él, su copia del grafo de calles (la memoria con dos o tres tipos de día no está medida).
 
 ## Por qué todavía difieren
 
@@ -101,10 +124,10 @@ Para repetirlo: servir una carpeta con `weekday.bin.gz`, `streets.bin.gz` y un `
 
 ## Falta
 
-- Medirlo en un teléfono real (en el emulador: abrir y armar ~760 ms, ~5 ms por consulta, ~40 MB).
-- Armar el planificador en un isolate, o guardar las caminatas entre paradas en el archivo, para que abrir la app no se trabe medio segundo.
-- Comparar sábado y domingo, y otra muestra de consultas.
-- Alternativas: hoy da un solo viaje, el que llega antes. OTP da varios (menos trasbordos, menos caminata) y filtra; para mostrar lo mismo que OTP habría que copiar también eso.
-- La forma de las caminatas para dibujarlas en el mapa (el Dijkstra ya sabe por dónde va).
+- Medirlo en un teléfono real (en el emulador: abrir y armar ~760 ms, ~5 ms por consulta, ~40 MB; con las alternativas, más).
+- Las caminatas entre paradas guardadas en el archivo, para que abrir la app no se trabe medio segundo (hoy se arman en el isolate).
+- Comparar sábado y domingo, y otra muestra de consultas. Las alternativas se miden solo contra la hora de llegada de OTP, no contra la lista que OTP muestra.
+- Un solo `Router` compartido por los tipos de día (hoy cada uno lleva su grafo de calles).
+- Los feriados que se mueven (Carnaval, Semana de Turismo).
 - Servir los archivos (Cloudflare, con firma) y actualizarlos cuando cambia el GTFS.
-- Usarlo en la app detrás de `TripPlanner`.
+- El `shape_id` y el cartel son los más comunes del patrón, no los de cada viaje: una línea con dos formas que comparten paradas dibuja una sola.

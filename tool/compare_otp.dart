@@ -13,7 +13,10 @@ import 'package:bondi_uy/logic/transit/timetable.dart';
 ///   dart run tool/compare_otp.dart --pack build/timetable/weekday.bin \
 ///     [--otp http://localhost:8099] [--n 2000] [--date 2026-12-07] [--csv out.csv]
 ///     [--streets streets.bin] [--reuse previous.csv] [--detour 1.2,1.3]
-///     [--queries previous.csv] [--otp-debug]
+///     [--queries previous.csv] [--otp-debug] [--options]
+///
+/// --options also times routeOptions over the same queries, and checks that
+/// its earliest option arrives when route() does.
 ///
 /// --reuse takes the queries and OTP's answers from a previous --csv, so
 /// changes to our planner can be measured without asking OTP again.
@@ -199,6 +202,21 @@ Future<void> main(List<String> args) async {
       );
     }
     _report(results, total, oursMs);
+    if (args.contains('--options')) {
+      final swo = Stopwatch()..start();
+      var count = 0, differ = 0;
+      for (var i = 0; i < total; i++) {
+        final (la, lo, lb, lq, t) = queries[i];
+        final options = router.routeOptions(fromLat: la, fromLng: lo, toLat: lb, toLng: lq, depart: t);
+        count += options.length;
+        final earliest = options.isEmpty ? null : options.map((o) => o.arrival).reduce(math.min);
+        if (earliest != results[i][6]) differ++;
+      }
+      stdout.writeln(
+        'routeOptions: ${(swo.elapsedMicroseconds / total / 1000).toStringAsFixed(2)} ms per query, '
+        '${(count / total).toStringAsFixed(2)} options per query, earliest differs from route() in $differ',
+      );
+    }
   }
 }
 

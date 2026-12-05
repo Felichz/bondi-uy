@@ -25,7 +25,19 @@ class Pattern {
   final Int32List arr;
   final Int32List dep;
 
-  const Pattern(this.route, this.stops, this.arr, this.dep);
+  /// GTFS shape of the pattern's trips (the most common one, without the feed
+  /// prefix), and the headsign shown on the bus (the most common one). Empty
+  /// when the feed does not say.
+  final String shape, headsign;
+
+  const Pattern(
+    this.route,
+    this.stops,
+    this.arr,
+    this.dep, {
+    this.shape = '',
+    this.headsign = '',
+  });
 
   int get length => stops.length;
   int get trips => length == 0 ? 0 : dep.length ~/ length;
@@ -54,7 +66,7 @@ class Timetable {
   int get stopCount => stopIds.length;
   int get tripCount => patterns.fold(0, (a, p) => a + p.trips);
 
-  static const _magic = 0x42555331; // "BUS1"
+  static const _magic = 0x42555332; // "BUS2"
 
   Uint8List encode() {
     final w = _Writer();
@@ -119,6 +131,8 @@ class Timetable {
       final n = p.length;
       w.uv(p.route);
       w.uv(n);
+      w.str(p.shape);
+      w.str(p.headsign);
       var prev = 0;
       for (final s in p.stops) {
         w.sv(s - prev);
@@ -169,6 +183,7 @@ class Timetable {
     for (var c = r.uv(); c > 0; c--) {
       final route = r.uv();
       final n = r.uv();
+      final shape = r.str(), headsign = r.str();
       final stops = Int32List(n);
       var prev = 0;
       for (var i = 0; i < n; i++) {
@@ -190,7 +205,7 @@ class Timetable {
           clock = d;
         }
       }
-      patterns.add(Pattern(route, stops, arr, dep));
+      patterns.add(Pattern(route, stops, arr, dep, shape: shape, headsign: headsign));
     }
     return Timetable(
       stopIds: ids,

@@ -74,6 +74,8 @@ flutter:
     - assets/data/shapes.geojson
     - assets/data/stops.geojson
     - assets/demo/
+    # Planner packs (tool/build_timetable.dart, tool/build_streets.dart)
+    - assets/planner/
     # - assets/shapes.geojson # Comentado si no se usa
     # - assets/routes.txt     # Comentado si no se usa
     # - assets/trips.txt      # Comentado si no se usa

@@ -8,7 +8,8 @@ import 'package:bondi_uy/logic/transit/timetable.dart';
 ///
 ///   dart run tool/build_timetable.dart --gtfs path/to/gtfs --out build/timetable
 ///
-/// Writes weekday.bin, saturday.bin and sunday.bin (and .bin.gz).
+/// Writes weekday.bin, saturday.bin and sunday.bin (and .bin.gz). Each pattern
+/// keeps the most common shape_id and trip_headsign of its trips.
 Future<void> main(List<String> args) async {
   String? arg(String name) {
     final i = args.indexOf(name);
@@ -44,9 +45,15 @@ Future<void> main(List<String> args) async {
       double.parse(r['stop_lon']!),
     );
   }
-  final tripInfo = <String, (String, String)>{}; // trip → (route, service)
+  // trip → (route, service, shape, headsign)
+  final tripInfo = <String, (String, String, String, String)>{};
   await for (final r in _rows('$dir/trips.txt')) {
-    tripInfo[r['trip_id']!] = (r['route_id']!, r['service_id']!);
+    tripInfo[r['trip_id']!] = (
+      r['route_id']!,
+      r['service_id']!,
+      r['shape_id'] ?? '',
+      r['trip_headsign'] ?? '',
+    );
   }
 
   // stop_times once, grouped by trip.
@@ -66,7 +73,9 @@ Future<void> main(List<String> args) async {
       final info = tripInfo[trip];
       if (info == null || !services.contains(info.$2)) continue;
       final key = '${info.$1}|${st.map((e) => e.$1).join(',')}';
-      patterns.putIfAbsent(key, () => _Draft(info.$1, [for (final e in st) e.$1])).trips.add(st);
+      patterns
+          .putIfAbsent(key, () => _Draft(info.$1, [for (final e in st) e.$1]))
+          .add(st, info.$3, info.$4);
     }
 
     final usedStops = <String, int>{};
@@ -98,6 +107,8 @@ Future<void> main(List<String> args) async {
           Int32List.fromList([for (final s in p.stops) usedStops[s]!]),
           arr,
           dep,
+          shape: _most(p.shapes),
+          headsign: _most(p.headsigns),
         ),
       );
     }
@@ -126,7 +137,26 @@ class _Draft {
   final String route;
   final List<String> stops;
   final trips = <List<(String, int, int)>>[];
+  final shapes = <String, int>{}, headsigns = <String, int>{};
   _Draft(this.route, this.stops);
+
+  void add(List<(String, int, int)> stopTimes, String shape, String headsign) {
+    trips.add(stopTimes);
+    shapes.update(shape, (c) => c + 1, ifAbsent: () => 1);
+    headsigns.update(headsign, (c) => c + 1, ifAbsent: () => 1);
+  }
+}
+
+/// The most common non-empty value (the first one among equals).
+String _most(Map<String, int> counts) {
+  var best = '', bestCount = 0;
+  for (final MapEntry(key: value, value: count) in counts.entries) {
+    if (value.isNotEmpty && count > bestCount) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 int _time(String s) {
