@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../../contract/model.dart';
@@ -170,9 +171,11 @@ Future<Map<String, dynamic>> _getJson(
         .get(uri, headers: {'User-Agent': 'BondiUY/1.0 (transit app)'})
         .timeout(const Duration(seconds: 8));
   } catch (e) {
+    debugPrint('places: $service ${uri.host} failed: $e');
     throw ServiceError(service, e);
   }
   if (resp.statusCode != 200) {
+    debugPrint('places: $service ${uri.host} HTTP ${resp.statusCode}');
     throw ServiceError(service, 'HTTP ${resp.statusCode}');
   }
   return jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;

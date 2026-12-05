@@ -45,7 +45,8 @@ lib/
     trip/trip_navigator.dart  finds the current step from the GPS (pure, deterministic)
     trip/bus_tracker.dart     live bus, and its approach along the GTFS shape
     trip/recommender.dart     deduplicates the options and picks the recommended one
-    services/    OTP, Montevideo's bus API, geocoding (Photon/Mapbox), GPS, GTFS
+    transit/     the trip planner that runs on the phone (RAPTOR over timetable and street packs)
+    services/    planners (on the phone, or OTP), Montevideo's bus API, geocoding (Photon/Mapbox), GPS, GTFS
     simulation/  a simulated world (synthetic GPS and buses) and recorded sources
   ui/         presentation: formats, animates, draws the map, decides the camera
     map/        the app's own map renderer (OSM vector tiles, light and dark)
@@ -70,17 +71,23 @@ flutter run -d emulator-5554 --dart-define=BONDI_MODO=simulado
 
 | `BONDI_MODO` | Planning | GPS and buses | Network |
 |---|---|---|---|
-| `real` (default on a phone) | OTP, through our backend | the phone + Montevideo's buses, through our backend | yes |
+| `real` (default on a phone) | on the phone (`assets/planner/`); OTP with `--dart-define=PLANNER=otp` | the phone + Montevideo's buses, through our backend | yes |
 | `demo` (default on the web) | 5 real trips recorded from Malvín (`assets/demo/`) | simulated, 1× to 30× | map tiles only |
 | `simulado` | real OTP | move on their own (6×) along real streets and shapes | yes |
 | `grabado` | a recorded OTP plan (Saldanha da Gama → Plaza Independencia) | simulated | map tiles only |
 
-In `real` mode the app talks only to our backend, `BACKEND_URL` (`backend/`, [docs/backend.md](docs/backend.md)):
-it holds the city's credentials and its limit of 10 calls per minute, OTP and the address search, so the app carries
-no keys. Copy `config/dev.example.json` to `config/dev.json` and run with `--dart-define-from-file=config/dev.json`.
-Without `BACKEND_URL` (development) the app uses OTP at `OTP_URL` and public Photon, with no live buses.
+In `real` mode trips are planned on the phone: the day's timetable and the walkable streets of Montevideo ship
+with the app (about 820 KB), and a RAPTOR search gives the same earliest arrival as OpenTripPlanner 2.7 within a
+minute in 98.7% of 2000 test trips, in about 5 ms per search. How it works and how it was measured:
+[docs/planner.md](docs/planner.md).
 
-### The public demo (web and APK)
+The live buses and the address search go through our backend, `BACKEND_URL` (`backend/`,
+[docs/backend.md](docs/backend.md)): it holds the city's credentials and its limit of 10 calls per minute, so the app
+carries no keys. Copy `config/dev.example.json` to `config/dev.json` and run with
+`--dart-define-from-file=config/dev.json`. Without `BACKEND_URL` the app uses public Photon and shows no live buses
+(the published `BondiUY.apk` is built this way for now).
+
+### The public demo (web and APKs)
 
 The demo needs no server of its own: the trips were planned with a local OTP and recorded
 (`tool/capture_trip.dart`), and the user and the buses are simulated. English and Spanish (from the device,
@@ -90,7 +97,7 @@ The demo needs no server of its own: the trips were planned with a local OTP and
 scripts/bondi.ps1 web                       # build/web, the public demo at bondiuy.medanolabs.com
 npm run deploy                              # builds build/web and publishes it (Cloudflare Worker, wrangler.jsonc)
 scripts/bondi.ps1 web -Base /apps/bondiuy/  # to embed it in the portfolio
-scripts/bondi.ps1 apk                       # dist/BondiUY-demo.apk, attached to each GitHub release
+scripts/bondi.ps1 apk                       # dist/BondiUY-demo.apk and dist/BondiUY.apk (real mode), attached to each GitHub release
 ```
 
 On a wide screen the web shows the app inside a phone, with a presentation beside it; `?marco=0` shows it full
@@ -98,7 +105,8 @@ screen (for iframes).
 
 ### Local OTP server
 
-In production OTP runs on Cloud Run with a graph cut to the metropolitan area (`backend/otp`, docs/backend.md).
+The app no longer needs OTP to plan trips; it is used to compare against (`tool/compare_otp.dart`) and with
+`--dart-define=PLANNER=otp`. `backend/otp` has a graph cut to the metropolitan area (docs/backend.md).
 For development, OTP 2.7 with Montevideo's GTFS and the OSM extract of Uruguay, in a folder of its own:
 
 ```bash

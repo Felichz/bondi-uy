@@ -3,7 +3,7 @@
 #   bondi                 abre la app en modo simulado (prende OTP y emulador si hace falta)
 #   bondi demo            abre la demo (viajes grabados, sin servidores) en el emulador
 #   bondi web             compila la demo web en build\web (para bondiuy.medanolabs.com o el portfolio)
-#   bondi apk             compila el APK de la demo en dist\BondiUY-demo.apk
+#   bondi apk             compila dist\BondiUY-demo.apk (la demo) y dist\BondiUY.apk (la app real)
 #   bondi real            usa GPS y buses reales (necesita config/dev.json para buses en vivo)
 #   bondi grabado         sin OTP: viaje grabado Saldanha da Gama -> Plaza Independencia
 #   bondi test            corre todas las pruebas (capturas en build/capturas)
@@ -116,10 +116,10 @@ function Abrir-App($modo) {
   try { & $Flutter @argumentos } finally { Pop-Location }
 }
 
-# Enlaces de la presentación web (se ven en pantallas anchas; un enlace vacío oculta su botón). El APK se
-# descarga del último release de GitHub (scripts/bondi.ps1 apk lo compila para adjuntarlo).
+# Enlaces de la presentación web (se ven en pantallas anchas; un enlace vacío oculta su botón). El boton
+# descarga directo el APK de la demo del ultimo release de GitHub (scripts/bondi.ps1 apk lo compila).
 $UrlCodigo = 'https://github.com/Felichz/bondi-uy'
-$UrlApk = 'https://github.com/Felichz/bondi-uy/releases/latest'
+$UrlApk = 'https://github.com/Felichz/bondi-uy/releases/latest/download/BondiUY-demo.apk'
 
 function Compilar-Web {
   Paso "Compilando la demo web (base $Base)"
@@ -136,15 +136,19 @@ function Compilar-Web {
 }
 
 function Compilar-Apk {
-  Paso 'Compilando el APK de la demo'
-  Push-Location $Raiz
-  try {
-    & $Flutter build apk --release --no-pub --dart-define=BONDI_MODO=demo
-    if ($LASTEXITCODE -ne 0) { Falla 'no compilo (si cambio pubspec.yaml: bondi deps)' }
-    New-Item -ItemType Directory -Force (Join-Path $Raiz 'dist') | Out-Null
-    Copy-Item (Join-Path $Raiz 'build\app\outputs\flutter-apk\app-release.apk') (Join-Path $Raiz 'dist\BondiUY-demo.apk') -Force
-  } finally { Pop-Location }
-  Ok "listo: $(Join-Path $Raiz 'dist\BondiUY-demo.apk')"
+  # La demo (viajes grabados) y la app real (GPS, planifica en el telefono;
+  # sin BACKEND_URL no hay buses en vivo y la busqueda usa Photon publico).
+  New-Item -ItemType Directory -Force (Join-Path $Raiz 'dist') | Out-Null
+  foreach ($a in @(@('demo', 'BondiUY-demo.apk'), @('real', 'BondiUY.apk'))) {
+    Paso "Compilando $($a[1]) (modo $($a[0]))"
+    Push-Location $Raiz
+    try {
+      & $Flutter build apk --release --no-pub "--dart-define=BONDI_MODO=$($a[0])"
+      if ($LASTEXITCODE -ne 0) { Falla 'no compilo (si cambio pubspec.yaml: bondi deps)' }
+      Copy-Item (Join-Path $Raiz 'build\app\outputs\flutter-apk\app-release.apk') (Join-Path $Raiz "dist\$($a[1])") -Force
+    } finally { Pop-Location }
+    Ok "listo: $(Join-Path $Raiz "dist\$($a[1])")"
+  }
 }
 
 if (-not (Test-Path $Flutter)) { Falla "no encuentro Flutter en $Flutter" }

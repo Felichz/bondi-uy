@@ -788,8 +788,8 @@ class SpanishTexts extends Texts {
   @override
   String get coreNoteDemo =>
       'En la demo, los puertos responden con viajes grabados y un mundo '
-      'simulado; en el teléfono, con OpenTripPlanner, la API de la '
-      'Intendencia y el GPS.';
+      'simulado; en el teléfono, con un planificador que corre en la app, la '
+      'API de la Intendencia y el GPS.';
   @override
   String get coreConsole => 'Llamadas en vivo';
   @override
@@ -842,8 +842,9 @@ class SpanishTexts extends Texts {
       'Puerto de llegadas: la API de transporte de la Intendencia de '
           'Montevideo; en la demo, buses simulados con horario.',
     Piece.planner =>
-      'Puerto de planificación: OpenTripPlanner arma los itinerarios; en la '
-          'demo, viajes grabados.',
+      'Puerto de planificación: en el teléfono, un planificador RAPTOR dentro '
+          'de la app, con los horarios y las calles de Montevideo; en la demo, '
+          'viajes grabados.',
     Piece.catalog =>
       'Puerto de la red: las paradas y los recorridos GTFS que vienen con la '
           'app.',
@@ -1374,7 +1375,8 @@ class EnglishTexts extends Texts {
   @override
   String get coreNoteDemo =>
       'In the demo, the ports answer with recorded trips and a simulated '
-      'world; on the phone, with OpenTripPlanner, the city’s API and the GPS.';
+      'world; on the phone, with a planner that runs in the app, the city’s '
+      'API and the GPS.';
   @override
   String get coreConsole => 'Live calls';
   @override
@@ -1426,8 +1428,8 @@ class EnglishTexts extends Texts {
       'Arrivals port: the Montevideo city transit API; scheduled simulated '
           'buses in the demo.',
     Piece.planner =>
-      'Planning port: OpenTripPlanner builds the itineraries; recorded trips '
-          'in the demo.',
+      'Planning port: on the phone, a RAPTOR planner inside the app, with '
+          'Montevideo’s timetables and streets; recorded trips in the demo.',
     Piece.catalog =>
       'Network port: the GTFS stops and route shapes bundled with the app.',
     Piece.places => 'Search port: suggests places as you type.',

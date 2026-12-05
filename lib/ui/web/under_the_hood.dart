@@ -461,7 +461,7 @@ class _Plane {
           switch (p) {
             Piece.location => 'GPS',
             Piece.arrivals => 'Montevideo API',
-            Piece.planner => 'OpenTripPlanner',
+            Piece.planner => 'RAPTOR',
             Piece.catalog => 'GTFS',
             _ => 'Places',
           },
@@ -629,7 +629,7 @@ class _Plane {
           switch (ports[i]) {
             Piece.location => 'GPS',
             Piece.arrivals => 'Montevideo API',
-            Piece.planner => 'OpenTripPlanner',
+            Piece.planner => 'RAPTOR',
             Piece.catalog => 'GTFS',
             _ => 'Places',
           },
@@ -1773,7 +1773,7 @@ class _Console extends StatelessWidget {
     Piece.navigator => 'TripNavigator',
     Piece.tracker => 'BusTracker',
     Piece.recommender => 'Recommender',
-    Piece.planner => 'OTP',
+    Piece.planner => 'RAPTOR',
     Piece.arrivals => 'Montevideo API',
     Piece.location => 'GPS',
     Piece.catalog => 'GTFS',
@@ -2763,7 +2763,7 @@ class _PainterPlate extends CustomPainter {
         size: 13,
       );
       final name = _t(
-        ch.piece == Piece.planner ? 'OTP' : ch.name,
+        ch.piece == Piece.planner ? 'RAPTOR' : ch.name,
         _style(10, _text, weight: FontWeight.w700).copyWith(height: 1.15),
         width: r.width - 8,
         lines: 2,
