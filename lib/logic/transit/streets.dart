@@ -1,30 +1,56 @@
-// The walkable streets of the area, small enough to ship to a phone: only
-// intersections (and a node every ~150 m along long streets), with the real
-// length of each piece of street between them.
+// The walkable streets of the area, small enough to ship to a phone, and
+// walking times over them computed the way OpenTripPlanner 2.7 does
+// (docs/planner.md, "Cómo camina OTP"):
 //
-// A point (the user, a stop) is attached to the nearest piece of street, the
-// way OTP links stops; walking distances come from a Dijkstra search over
-// the graph.
+// - a point (the user, a stop) is attached to the nearest street for free;
+// - a street takes length / walk speed (stairs, three times as long);
+// - at an intersection, turning costs (angle / 20) / walk speed seconds, plus
+//   15 s with a pedestrian traffic light;
+// - you can't go back along the street you came by.
+//
+// Nodes are OTP's intersections ("real" nodes) plus the points needed to
+// follow a curved street within 4 m ("shape" nodes, where nothing is paid).
 
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 class StreetGraph {
+  /// Node flags.
+  static const real = 1, signals = 2;
+
+  /// Edge flags.
+  static const steps = 1;
+
   /// Node coordinates in degrees.
   final Float64List lat, lng;
 
   /// Undirected edges: ends and length in meters.
   final Int32List eu, ev;
   final Float32List elen;
+  final Uint8List nodeFlags, edgeFlags;
 
   // Adjacency (CSR, both directions): node → [edge].
   late final Int32List _start, _edge;
+
+  // For each edge and direction (2e from eu, 2e+1 from ev): the bearing at
+  // the start and at the end of the street it begins (up to the next real
+  // node), in OTP's whole degrees (OTP keeps them in a byte).
+  late final Int16List _first, _last;
 
   // Grid of edges for snapping.
   static const _cell = 0.002; // degrees, ~200 m
   final _grid = <int, List<int>>{};
 
-  StreetGraph(this.lat, this.lng, this.eu, this.ev, this.elen) {
+  StreetGraph(
+    this.lat,
+    this.lng,
+    this.eu,
+    this.ev,
+    this.elen, {
+    Uint8List? nodeFlags,
+    Uint8List? edgeFlags,
+  }) : nodeFlags = nodeFlags ?? (Uint8List(lat.length)..fillRange(0, lat.length, real)),
+       edgeFlags = edgeFlags ?? Uint8List(eu.length) {
     final n = lat.length;
     final deg = Int32List(n + 1);
     for (var e = 0; e < eu.length; e++) {
@@ -51,15 +77,97 @@ class StreetGraph {
         }
       }
     }
+    _first = Int16List(eu.length * 2);
+    _last = Int16List(eu.length * 2);
+    for (var e = 0; e < eu.length; e++) {
+      for (var d = 0; d < 2; d++) {
+        final pts = _chain(e, d == 0 ? eu[e] : ev[e]);
+        _first[2 * e + d] = _firstAngle(pts);
+        _last[2 * e + d] = _lastAngle(pts);
+      }
+    }
   }
 
   int get nodeCount => lat.length;
   int get edgeCount => eu.length;
 
+  bool isReal(int v) => nodeFlags[v] & real != 0;
+
   static int _k(double deg) => (deg / _cell).floor();
 
+  int _other(int e, int v) => eu[e] == v ? ev[e] : eu[e];
+
+  int _degree(int v) => _start[v + 1] - _start[v];
+
+  /// Nodes of the street that starts at [from] along [e], up to the next
+  /// real node (or a dead end).
+  List<int> _chain(int e, int from) {
+    final pts = [from];
+    var v = from, edge = e;
+    for (var guard = 0; guard < 10000; guard++) {
+      v = _other(edge, v);
+      pts.add(v);
+      if (isReal(v) || _degree(v) != 2 || v == from) break;
+      final a = _edge[_start[v]], b = _edge[_start[v] + 1];
+      edge = a == edge ? b : a;
+    }
+    return pts;
+  }
+
+  // OTP's DirectionUtils: the first (last) segment, extended until it is at
+  // least 10 m long; azimuth from north, clockwise.
+  int _firstAngle(List<int> p) {
+    final a = p[0];
+    var b = p[1], i = 2;
+    while (_fast(a, b) < 10 && i < p.length) {
+      b = p[i++];
+    }
+    return _quantize(_azimuth(a, b));
+  }
+
+  int _lastAngle(List<int> p) {
+    final b = p[p.length - 1];
+    var a = p[p.length - 2], i = p.length - 3;
+    while (_fast(a, b) < 10 && i >= 0) {
+      a = p[i--];
+    }
+    return _quantize(_azimuth(a, b));
+  }
+
+  double _fast(int a, int b) => _metersBetween(lat[a], lng[a], lat[b], lng[b]);
+
+  double _azimuth(int a, int b) {
+    final cosLat = math.cos((lat[a] + lat[b]) / 2 * math.pi / 180);
+    final dy = lat[b] - lat[a], dx = (lng[b] - lng[a]) * cosLat;
+    if (dx.abs() < 1e-10 && dy.abs() < 1e-10) return 180;
+    return math.atan2(dx, dy) * 180 / math.pi;
+  }
+
+  /// OTP stores an angle in a signed byte (360/256 degrees) and reads it back
+  /// as whole degrees.
+  static int _quantize(double degrees) {
+    var q = ((degrees * 128 / 180).round() + 128) & 0xff;
+    if (q >= 128) q -= 256;
+    return (q * 180 / 128).round();
+  }
+
+  /// Seconds to turn at real node [v] from a street that started with
+  /// bearing [cameFirst] onto the street that ends with bearing [goesLast]
+  /// (OTP compares those two, not the bearings at the node itself).
+  double turn(int v, int cameFirst, int goesLast, double speed) {
+    final light = nodeFlags[v] & signals != 0;
+    if (_degree(v) == 1 && !light) return 0; // OTP's "free flowing"
+    var d = (goesLast - cameFirst).abs();
+    if (d > 180) d = 360 - d;
+    return d / 20 / speed + (light ? 15 : 0);
+  }
+
+  /// Seconds to walk [meters] of edge [e].
+  double walkTime(int e, double meters, double speed) =>
+      edgeFlags[e] & steps != 0 ? meters * 3 / speed : meters / speed;
+
   /// The nearest piece of street within [maxOffset] meters, or null. The
-  /// straight link to it counts [scale] times its length.
+  /// straight link to it counts [scale] times its length (OTP: 0).
   Snap? snap(double plat, double plng, {double maxOffset = 400, double scale = 1}) {
     final kx = math.cos(plat * math.pi / 180) * 111320;
     const ky = 111320.0;
@@ -95,15 +203,16 @@ class StreetGraph {
     return best == null || scale == 1 ? best : Snap(best.edge, best.pos, best.offset * scale);
   }
 
-  /// A reusable Dijkstra workspace (not thread safe; one per isolate).
-  Walker walker() => Walker._(this);
+  /// A reusable search workspace (not thread safe; one per isolate).
+  Walker walker([double speed = 1.33]) => Walker._(this, speed);
 
   // --- wire format -------------------------------------------------------
 
-  static const _magic = 0x53545232; // "STR2"
+  static const _magic = 0x53545233; // "STR3"
 
-  /// Nodes as coordinate deltas (1e-5 degrees, about a meter), then for each
-  /// node its edges to higher-numbered nodes: (target delta, meters).
+  /// Nodes as coordinate deltas (1e-5 degrees, about a meter); for each node
+  /// its edges to higher-numbered nodes: (target delta, meters × 2 + steps);
+  /// then the shape nodes and the nodes with signals, as delta lists.
   Uint8List encode() {
     final w = _W();
     w.u32(_magic);
@@ -119,17 +228,27 @@ class StreetGraph {
     }
     final out = List.generate(n, (_) => <int>[]);
     for (var e = 0; e < eu.length; e++) {
-      final a = math.min(eu[e], ev[e]);
-      out[a].add(e);
+      out[math.min(eu[e], ev[e])].add(e);
     }
     for (var a = 0; a < n; a++) {
       w.uv(out[a].length);
       for (final e in out[a]) {
-        final b = eu[e] == a ? ev[e] : eu[e];
-        w.uv(b - a);
-        w.uv(elen[e].round());
+        w.uv(_other(e, a) - a);
+        w.uv(elen[e].round() * 2 + (edgeFlags[e] & steps));
       }
     }
+    void list(bool Function(int) f) {
+      final l = [for (var i = 0; i < n; i++) if (f(i)) i];
+      w.uv(l.length);
+      var prev = 0;
+      for (final i in l) {
+        w.uv(i - prev);
+        prev = i;
+      }
+    }
+
+    list((i) => !isReal(i));
+    list((i) => nodeFlags[i] & signals != 0);
     return w.bytes();
   }
 
@@ -145,13 +264,26 @@ class StreetGraph {
       lat[i] = la / 1e5;
       lng[i] = lo / 1e5;
     }
-    final eu = <int>[], ev = <int>[], len = <double>[];
+    final eu = <int>[], ev = <int>[], len = <double>[], ef = <int>[];
     for (var a = 0; a < n; a++) {
       for (var c = r.uv(); c > 0; c--) {
         eu.add(a);
         ev.add(a + r.uv());
-        len.add(r.uv().toDouble());
+        final v = r.uv();
+        len.add((v >> 1).toDouble());
+        ef.add(v & 1);
       }
+    }
+    final flags = Uint8List(n)..fillRange(0, n, real);
+    var i = 0;
+    for (var c = r.uv(); c > 0; c--) {
+      i += r.uv();
+      flags[i] &= ~real;
+    }
+    i = 0;
+    for (var c = r.uv(); c > 0; c--) {
+      i += r.uv();
+      flags[i] |= signals;
     }
     return StreetGraph(
       lat,
@@ -159,32 +291,41 @@ class StreetGraph {
       Int32List.fromList(eu),
       Int32List.fromList(ev),
       Float32List.fromList(len),
+      nodeFlags: flags,
+      edgeFlags: Uint8List.fromList(ef),
     );
   }
 }
 
 /// A point attached to a street: edge, meters from the edge's first end, and
-/// the straight distance from the point to the street.
+/// the (scaled) straight distance from the point to the street.
 class Snap {
   final int edge;
   final double pos, offset;
   const Snap(this.edge, this.pos, this.offset);
 }
 
+/// Walking times (seconds) from one point, by Dijkstra over the streets.
 class Walker {
   final StreetGraph g;
+  final double speed;
   final Float64List _dist;
+  final Int16List _ang; // bearing where the street being walked started
+  final Int32List _pred; // edge we arrived by
   final _touched = <int>[];
   Snap? _from;
   double _limit = 0;
 
-  // Binary heap of (distance, node), with lazy deletion.
+  // Binary heap of (seconds, node), with lazy deletion.
   final _hd = <double>[];
   final _hn = <int>[];
 
-  Walker._(this.g) : _dist = Float64List(g.nodeCount)..fillRange(0, g.nodeCount, double.infinity);
+  Walker._(this.g, this.speed)
+    : _dist = Float64List(g.nodeCount)..fillRange(0, g.nodeCount, double.infinity),
+      _ang = Int16List(g.nodeCount),
+      _pred = Int32List(g.nodeCount);
 
-  /// Walking distances from [from] to every node within [limit] meters.
+  /// Walking times from [from] to every node within [limit] seconds.
   void run(Snap from, double limit) {
     for (final i in _touched) {
       _dist[i] = double.infinity;
@@ -194,37 +335,54 @@ class Walker {
     _hn.clear();
     _from = from;
     _limit = limit;
-    final e = from.edge;
-    _relax(g.eu[e], from.offset + from.pos);
-    _relax(g.ev[e], from.offset + g.elen[e] - from.pos);
+    final e = from.edge, link = from.offset / speed;
+    // Along the street the point is on, towards each end.
+    _relax(g.eu[e], link + g.walkTime(e, from.pos, speed), g._first[2 * e + 1], e);
+    _relax(g.ev[e], link + g.walkTime(e, g.elen[e] - from.pos, speed), g._first[2 * e], e);
     while (_hn.isNotEmpty) {
       final d = _hd[0], u = _hn[0];
       _pop();
       if (d > _dist[u] || d > limit) continue;
+      final realU = g.isReal(u);
       for (var k = g._start[u]; k < g._start[u + 1]; k++) {
         final ed = g._edge[k];
-        final v = g.eu[ed] == u ? g.ev[ed] : g.eu[ed];
-        final nd = d + g.elen[ed];
-        if (nd <= limit) _relax(v, nd);
+        if (ed == _pred[u]) continue; // no going back the same way
+        final dir = g.eu[ed] == u ? 0 : 1;
+        final v = dir == 0 ? g.ev[ed] : g.eu[ed];
+        var nd = d + g.walkTime(ed, g.elen[ed], speed);
+        if (realU) nd += g.turn(u, _ang[u], g._last[2 * ed + dir], speed);
+        if (nd <= limit) _relax(v, nd, realU ? g._first[2 * ed + dir] : _ang[u], ed);
       }
     }
   }
 
-  /// Walking meters from the last [run]'s origin to [to] (infinity if it is
+  /// Walking seconds from the last [run]'s origin to [to] (infinity if it is
   /// beyond the limit).
   double to(Snap to) {
     final e = to.edge;
-    var d = math.min(_dist[g.eu[e]] + to.pos, _dist[g.ev[e]] + g.elen[e] - to.pos);
+    var d = double.infinity;
+    // Into the edge from either end (unless we came along it: then the other
+    // end is the one that passes by the point first).
+    for (var dir = 0; dir < 2; dir++) {
+      final u = dir == 0 ? g.eu[e] : g.ev[e];
+      if (_dist[u] == double.infinity || _pred[u] == e) continue;
+      final part = dir == 0 ? to.pos : g.elen[e] - to.pos;
+      var t = _dist[u] + g.walkTime(e, part, speed);
+      if (g.isReal(u)) t += g.turn(u, _ang[u], g._last[2 * e + dir], speed);
+      if (t < d) d = t;
+    }
     final f = _from!;
-    if (f.edge == e) d = math.min(d, f.offset + (f.pos - to.pos).abs());
-    d += to.offset;
+    if (f.edge == e) d = math.min(d, f.offset / speed + g.walkTime(e, (f.pos - to.pos).abs(), speed));
+    d += to.offset / speed;
     return d <= _limit ? d : double.infinity;
   }
 
-  void _relax(int v, double d) {
+  void _relax(int v, double d, int ang, int pred) {
     if (d >= _dist[v]) return;
     if (_dist[v] == double.infinity) _touched.add(v);
     _dist[v] = d;
+    _ang[v] = ang;
+    _pred[v] = pred;
     _push(d, v);
   }
 
@@ -261,6 +419,13 @@ class Walker {
     _hd[i] = lastD;
     _hn[i] = lastN;
   }
+}
+
+double _metersBetween(double lat1, double lng1, double lat2, double lng2) {
+  const k = 111320.0;
+  final dy = (lat2 - lat1) * k;
+  final dx = (lng2 - lng1) * k * math.cos((lat1 + lat2) * math.pi / 360);
+  return math.sqrt(dx * dx + dy * dy);
 }
 
 class _W {

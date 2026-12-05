@@ -17,18 +17,23 @@ class RouterConfig {
   /// street graph (1.287 is the median of OTP's walks in Montevideo).
   final double detour;
 
-  /// Longest walk (meters along the streets) from the origin to a first stop,
-  /// from a last stop to the destination, and between two stops. OTP walks up
-  /// to 45 minutes to reach a stop; 3 km covered almost all of its trips.
+  /// Longest walk, in seconds, from the origin to a first stop and from a
+  /// last stop to the destination (OTP: 45 min), and how many of the nearest
+  /// stops are considered (OTP: 500).
   final double maxAccess;
+  final int maxAccessStops;
+
+  /// Longest walk between two stops, in seconds (OTP builds them up to its
+  /// graph's maxTransferDuration, 10 min in backend/otp/build-config.json).
   final double maxTransfer;
 
-  /// Longest walk with no bus at all.
+  /// Longest walk with no bus at all, in seconds (OTP's
+  /// maxDirectStreetDuration, 4 h).
   final double maxDirectWalk;
 
   /// How much of the straight link between a point (the user, a stop) and its
-  /// street counts as walking. OTP leaves most of it out; 0.5 matched OTP best
-  /// without arriving earlier than it (docs/planner.md).
+  /// street counts as walking. OTP does not count it (TemporaryFreeEdge,
+  /// StreetTransitStopLink).
   final double link;
 
   /// Seconds needed between getting off one bus and boarding the next.
@@ -38,12 +43,13 @@ class RouterConfig {
   const RouterConfig({
     this.walkSpeed = 1.33,
     this.detour = 1.287,
-    this.maxAccess = 3000,
-    this.maxTransfer = 800,
-    this.maxDirectWalk = 6000,
-    this.link = 0.5,
+    this.maxAccess = 45 * 60,
+    this.maxAccessStops = 500,
+    this.maxTransfer = 10 * 60,
+    this.maxDirectWalk = 4 * 3600,
+    this.link = 0,
     this.transferSlack = 120,
-    this.maxRounds = 5,
+    this.maxRounds = 8,
   });
 }
 
@@ -118,20 +124,49 @@ class Router {
       _wb = g.walker();
     }
 
+    // Walks between stops, as OTP builds them (DirectTransferGenerator with
+    // PatternConsideringNearbyStopFinder): of the stops within reach, for
+    // each line pattern only the nearest one where it can be boarded. The
+    // stop itself counts (so no walk to another stop of a pattern that
+    // already passes here), but gets no walk.
     final start = Int32List(n + 1);
     final to = <int>[], sec = <int>[];
+    final bestFor = Int32List(tt.patterns.length)..fillRange(0, tt.patterns.length, -1);
+    final bestSec = Float64List(tt.patterns.length);
     for (var s = 0; s < n; s++) {
       start[s] = to.length;
       final snap = _stopSnap?[s];
       if (snap != null) _wa!.run(snap, cfg.maxTransfer);
-      for (final (t, d) in _near(tt.lat[s], tt.lng[s], cfg.maxTransfer)) {
-        if (t == s) continue;
+      final touched = <int>[];
+      for (final (t, d) in _near(tt.lat[s], tt.lng[s], cfg.maxTransfer * cfg.walkSpeed)) {
         final other = _stopSnap?[t];
-        final m = snap != null && other != null ? _wa!.to(other) : d * cfg.detour;
-        if (m <= cfg.maxTransfer) {
-          to.add(t);
-          sec.add(_walk(m));
+        final secs = t == s
+            ? 0.0
+            : snap != null && other != null
+            ? _wa!.to(other)
+            : d * cfg.detour / cfg.walkSpeed;
+        if (secs > cfg.maxTransfer) continue;
+        final ps = _servingPattern[t], ip = _servingPos[t];
+        for (var j = 0; j < ps.length; j++) {
+          final k = ps[j];
+          if (ip[j] == tt.patterns[k].length - 1) continue; // can't board at the end
+          if (bestFor[k] < 0) {
+            touched.add(k);
+          } else if (bestSec[k] <= secs) {
+            continue;
+          }
+          bestFor[k] = t;
+          bestSec[k] = secs;
         }
+      }
+      final chosen = <int, double>{};
+      for (final k in touched) {
+        if (bestFor[k] != s) chosen[bestFor[k]] = bestSec[k];
+        bestFor[k] = -1;
+      }
+      for (final MapEntry(key: t, value: secs) in chosen.entries) {
+        to.add(t);
+        sec.add(secs.ceil());
       }
     }
     start[n] = to.length;
@@ -142,29 +177,39 @@ class Router {
 
   int get footpaths => _footTo.length;
 
+  /// The walks from stop [s] to other stops: (stop, seconds).
+  List<(int, int)> footpathsFrom(int s) => [
+    for (var e = _footStart[s]; e < _footStart[s + 1]; e++) (_footTo[e], _footSec[e]),
+  ];
+
   int _key(double lat, double lng) =>
       (lat / _cell).floor() * 100003 + (lng / _cell).floor();
 
-  /// Seconds to walk [m] meters.
-  int _walk(double m) => (m / cfg.walkSpeed).ceil();
+  /// Seconds to walk [straight] meters (straight line) without streets.
+  double _straightSec(double straight) => straight * cfg.detour / cfg.walkSpeed;
 
-  /// Stops one can walk to from a point (or from them to it) within
-  /// maxAccess, with walking meters, and the point's place on the streets.
-  /// With streets, [w] keeps the search (up to [limit]) for the direct walk.
+  /// The nearest stops (at most maxAccessStops) one can walk to from a point,
+  /// or from them to it, within maxAccess seconds, and the point's place on
+  /// the streets. With streets, [w] keeps the search (up to [limit] seconds)
+  /// for the direct walk.
   (List<(int, double)>, Snap?) _reach(double lat, double lng, Walker? w, double limit) {
     final snap = w == null ? null : streets!.snap(lat, lng, scale: cfg.link);
-    if (snap == null) {
-      return (
-        [for (final (s, d) in _near(lat, lng, cfg.maxAccess / cfg.detour)) (s, d * cfg.detour)],
-        null,
-      );
-    }
-    w!.run(snap, limit);
     final out = <(int, double)>[];
-    for (final (s, d) in _near(lat, lng, cfg.maxAccess)) {
-      final ss = _stopSnap![s];
-      final m = ss == null ? d * cfg.detour : w.to(ss);
-      if (m <= cfg.maxAccess) out.add((s, m));
+    if (snap == null) {
+      for (final (s, d) in _near(lat, lng, cfg.maxAccess * cfg.walkSpeed / cfg.detour)) {
+        out.add((s, _straightSec(d)));
+      }
+    } else {
+      w!.run(snap, limit);
+      for (final (s, d) in _near(lat, lng, cfg.maxAccess * cfg.walkSpeed)) {
+        final ss = _stopSnap![s];
+        final t = ss == null ? _straightSec(d) : w.to(ss);
+        if (t <= cfg.maxAccess) out.add((s, t));
+      }
+    }
+    if (out.length > cfg.maxAccessStops) {
+      out.sort((a, b) => a.$2.compareTo(b.$2));
+      out.removeRange(cfg.maxAccessStops, out.length);
     }
     return (out, snap);
   }
@@ -212,35 +257,20 @@ class Router {
     final best = Int32List(n)..fillRange(0, n, inf);
 
     final straight = meters(fromLat, fromLng, toLat, toLng);
-    final walkable = straight <= cfg.maxDirectWalk;
 
     final egress = <int, int>{}; // stop → seconds to the destination
     final (toStops, toSnap) = _reach(toLat, toLng, _wb, cfg.maxAccess);
-    for (final (s, m) in toStops) {
-      egress[s] = _walk(m);
+    for (final (s, t) in toStops) {
+      egress[s] = t.ceil();
     }
-    // The origin's search also reaches the destination, if it is walkable.
-    final (fromStops, fromSnap) = _reach(
-      fromLat,
-      fromLng,
-      _wa,
-      walkable ? math.max(cfg.maxAccess, math.min(cfg.maxDirectWalk, straight * 2)) : cfg.maxAccess,
-    );
+    final (fromStops, fromSnap) = _reach(fromLat, fromLng, _wa, cfg.maxAccess);
 
     var bound = inf;
     var bestRound = -1, bestStop = -1;
-    var direct = false;
-    if (walkable) {
-      final m = fromSnap != null && toSnap != null ? _wa!.to(toSnap) : straight * cfg.detour;
-      if (m <= cfg.maxDirectWalk) {
-        bound = depart + _walk(m);
-        direct = true;
-      }
-    }
 
     var marked = <int>[];
-    for (final (s, d) in fromStops) {
-      final t = depart + _walk(d);
+    for (final (s, secs) in fromStops) {
+      final t = depart + secs.ceil();
       tau[0][s] = t;
       best[s] = t;
       how[0][s] = 3;
@@ -255,7 +285,6 @@ class Router {
         bound = t;
         bestRound = k;
         bestStop = s;
-        direct = false;
       }
     }
 
@@ -336,9 +365,20 @@ class Router {
       marked = all;
     }
 
-    if (direct) {
-      final t = bound;
-      return Journey(t, [WalkLeg(depart, t, null, null)]);
+    // Walking all the way, if it can still beat the buses (it can't be
+    // faster than the straight line).
+    final directLimit = math.min(cfg.maxDirectWalk, (bound - depart).toDouble());
+    if (straight / cfg.walkSpeed < directLimit) {
+      double t;
+      if (fromSnap != null && toSnap != null) {
+        _wa!.run(fromSnap, directLimit);
+        t = _wa!.to(toSnap);
+      } else {
+        t = _straightSec(straight);
+      }
+      if (t <= directLimit && depart + t.ceil() <= bound) {
+        return Journey(depart + t.ceil(), [WalkLeg(depart, depart + t.ceil(), null, null)]);
+      }
     }
     if (bestStop < 0) return null;
 

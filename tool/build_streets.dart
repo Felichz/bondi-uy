@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -9,7 +10,9 @@ import 'package:bondi_uy/logic/transit/streets.dart';
 ///
 ///   dart run tool/build_streets.dart --osm montevideo.osm.pbf --out build/streets.bin
 ///
-/// Keeps the streets a pedestrian can use (as OTP's default mapping does),
+/// Keeps the streets a pedestrian can use, with OTP 2.7's default tag mapping
+/// (OsmTagMapper, OsmEntity: trunk and motorways are for cars; access=no
+/// closes a way unless foot allows it; access=private does not close it),
 /// only the largest connected piece, and only intersections plus the points
 /// needed to follow curves within 4 m.
 Future<void> main(List<String> args) async {
@@ -29,11 +32,13 @@ Future<void> main(List<String> args) async {
 
   // Pass 1: walkable ways, and how many ways use each node.
   final ways = <Int64List>[];
+  final steps = <bool>[];
   final uses = <int, int>{};
   for (final block in _blocks(data)) {
     block.ways((tags, refs) {
       if (!_walkable(tags) || refs.length < 2) return;
       ways.add(refs);
+      steps.add(tags['highway'] == 'steps');
       for (var i = 0; i < refs.length; i++) {
         final end = i == 0 || i == refs.length - 1;
         uses[refs[i]] = (uses[refs[i]] ?? 0) + (end ? 2 : 1);
@@ -43,9 +48,12 @@ Future<void> main(List<String> args) async {
 
   // Pass 2: coordinates of those nodes.
   final coord = <int, (double, double)>{};
+  final signals = <int>{};
   for (final block in _blocks(data)) {
-    block.nodes((id, lat, lng) {
-      if (uses.containsKey(id)) coord[id] = (lat, lng);
+    block.nodes((id, lat, lng, signal) {
+      if (!uses.containsKey(id)) return;
+      coord[id] = (lat, lng);
+      if (signal) signals.add(id);
     });
   }
   stdout.writeln('${ways.length} walkable ways, ${uses.length} nodes (${sw.elapsedMilliseconds} ms)');
@@ -53,24 +61,35 @@ Future<void> main(List<String> args) async {
   // Graph: intersections, ends, and a node every ~150 m.
   final index = <int, int>{};
   final nlat = <double>[], nlng = <double>[];
+  final nflag = <int>[]; // 1: a real intersection (OTP's vertex), 2: signals
   int node(int id) => index.putIfAbsent(id, () {
     final (la, lo) = coord[id]!;
     nlat.add(la);
     nlng.add(lo);
+    nflag.add((uses[id]! > 1 ? 1 : 0) | (signals.contains(id) ? 2 : 0));
     return nlat.length - 1;
   });
   final edges = <int, double>{}; // (a << 32 | b), a < b → meters
-  void edge(int a, int b, double m) {
+  final stepEdges = <int>{};
+  void edge(int a, int b, double m, bool isSteps) {
     if (a == b) return;
     final key = a < b ? (a << 32) | b : (b << 32) | a;
     final old = edges[key];
-    if (old == null || m < old) edges[key] = m;
+    if (old == null || m < old) {
+      edges[key] = m;
+      if (isSteps) {
+        stepEdges.add(key);
+      } else {
+        stepEdges.remove(key);
+      }
+    }
   }
 
   // Between two intersections a street is kept as straight pieces that stay
   // within 4 m of the real line (Douglas-Peucker), so points snap to the
   // street they are really next to, even on curves.
-  for (final refs in ways) {
+  for (var w = 0; w < ways.length; w++) {
+    final refs = ways[w];
     if (!refs.every(coord.containsKey)) continue; // crossing the crop's edge
     var start = 0;
     for (var i = 1; i < refs.length; i++) {
@@ -84,7 +103,7 @@ Future<void> main(List<String> args) async {
             final (a2, o2) = coord[chain[j]]!;
             m += _meters(a1, o1, a2, o2);
           }
-          edge(node(chain[keep[k - 1]]), node(chain[keep[k]]), m);
+          edge(node(chain[keep[k - 1]]), node(chain[keep[k]]), m, steps[w]);
         }
         start = i;
       }
@@ -131,13 +150,14 @@ Future<void> main(List<String> args) async {
   for (var i = 0; i < kept.length; i++) {
     renum[kept[i]] = i;
   }
-  final eu = <int>[], ev = <int>[], len = <double>[];
+  final eu = <int>[], ev = <int>[], len = <double>[], ef = <int>[];
   for (final MapEntry(:key, :value) in edges.entries) {
     final a = renum[key >> 32], b = renum[key & 0xffffffff];
     if (a < 0 || b < 0) continue;
     eu.add(a);
     ev.add(b);
     len.add(value);
+    ef.add(stepEdges.contains(key) ? StreetGraph.steps : 0);
   }
   final g = StreetGraph(
     Float64List.fromList([for (final i in kept) nlat[i]]),
@@ -145,6 +165,8 @@ Future<void> main(List<String> args) async {
     Int32List.fromList(eu),
     Int32List.fromList(ev),
     Float32List.fromList(len),
+    nodeFlags: Uint8List.fromList([for (final i in kept) nflag[i]]),
+    edgeFlags: Uint8List.fromList(ef),
   );
   final bytes = g.encode();
   File(out).parent.createSync(recursive: true);
@@ -157,23 +179,37 @@ Future<void> main(List<String> args) async {
   );
 }
 
-const _roads = {
-  'residential', 'living_street', 'service', 'unclassified', 'road', 'track',
-  'tertiary', 'tertiary_link', 'secondary', 'secondary_link',
-  'primary', 'primary_link', 'trunk', 'trunk_link',
-  'footway', 'path', 'pedestrian', 'steps', 'cycleway', 'bridleway',
-  'corridor', 'platform',
+// OTP 2.7, OsmEntity.NON_ROUTABLE_HIGHWAYS.
+const _nonRoutable = {
+  'proposed', 'planned', 'construction', 'razed', 'raceway', 'abandoned',
+  'historic', 'no', 'emergency_bay', 'rest_area', 'services', 'bus_guideway',
+  'escape',
 };
+
+// OTP 2.7, OsmTagMapper: cars only.
+const _carOnly = {'trunk', 'trunk_link', 'motorway', 'motorway_link'};
+
+bool _denied(String? v) => v == 'no' || v == 'license';
+bool _allowed(String? v) =>
+    v == 'yes' || v == '1' || v == 'true' || v == 'designated' ||
+    v == 'official' || v == 'permissive' || v == 'unknown';
 
 bool _walkable(Map<String, String> t) {
   final h = t['highway'];
-  if (h == null) return false;
-  final foot = t['foot'];
-  if (foot == 'no' || foot == 'private' || foot == 'use_sidepath') return false;
-  if (foot == 'yes' || foot == 'designated' || foot == 'permissive') return true;
-  final access = t['access'];
-  if (access == 'no' || access == 'private') return false;
-  return _roads.contains(h);
+  if (h != null && _nonRoutable.contains(h)) return false;
+  final platform = (t['public_transport'] == 'platform' || t['railway'] == 'platform') &&
+      t['usage'] != 'tourism';
+  final indoor = t['indoor'] == 'corridor' || t['indoor'] == 'area';
+  if (h == null && !platform && !indoor) return false;
+  var walk = !(_carOnly.contains(h) || t['motorroad'] == 'yes');
+  if (_denied(t['access'])) walk = false;
+  if (_denied(t['foot'])) {
+    walk = false;
+  } else if (_allowed(t['foot'])) {
+    walk = true;
+  }
+  if (t['cycleway'] == 'construction') walk = false;
+  return walk;
 }
 
 /// Indexes of the points to keep so the line stays within [tol] meters.
@@ -275,7 +311,7 @@ class _Block {
           while (st.more) {
             final (f2, w2) = st.key();
             if (f2 == 1) {
-              strings.add(String.fromCharCodes(st.bytes()));
+              strings.add(utf8.decode(st.bytes(), allowMalformed: true));
             } else {
               st.skip(w2);
             }
@@ -295,7 +331,10 @@ class _Block {
     }
   }
 
-  void nodes(void Function(int id, double lat, double lng) f) {
+  /// Nodes, and whether each has crossing=traffic_signals (OTP's walking
+  /// traffic light).
+  void nodes(void Function(int id, double lat, double lng, bool signal) f) {
+    final crossing = strings.indexOf('crossing'), signals = strings.indexOf('traffic_signals');
     for (final (s, e) in groups) {
       final g = _Pb(d, s, e);
       while (g.more) {
@@ -305,7 +344,7 @@ class _Block {
           continue;
         }
         final dn = g.sub();
-        List<int> ids = const [], lats = const [], lons = const [];
+        List<int> ids = const [], lats = const [], lons = const [], kv = const [];
         while (dn.more) {
           final (f2, w2) = dn.key();
           if (f2 == 1) {
@@ -314,16 +353,25 @@ class _Block {
             lats = dn.packedSint();
           } else if (f2 == 9) {
             lons = dn.packedSint();
+          } else if (f2 == 10) {
+            kv = dn.packed();
           } else {
             dn.skip(w2);
           }
         }
-        var id = 0, la = 0, lo = 0;
+        var id = 0, la = 0, lo = 0, j = 0;
         for (var k = 0; k < ids.length; k++) {
           id += ids[k];
           la += lats[k];
           lo += lons[k];
-          f(id, (latOff + gran * la) * 1e-9, (lonOff + gran * lo) * 1e-9);
+          // keys_vals: (key, value)* 0 per node.
+          var signal = false;
+          while (j < kv.length && kv[j] != 0) {
+            if (kv[j] == crossing && kv[j + 1] == signals) signal = true;
+            j += 2;
+          }
+          j++;
+          f(id, (latOff + gran * la) * 1e-9, (lonOff + gran * lo) * 1e-9, signal);
         }
       }
     }

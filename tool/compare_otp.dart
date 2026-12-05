@@ -13,6 +13,7 @@ import 'package:bondi_uy/logic/transit/timetable.dart';
 ///   dart run tool/compare_otp.dart --pack build/timetable/weekday.bin \
 ///     [--otp http://localhost:8099] [--n 2000] [--date 2026-12-07] [--csv out.csv]
 ///     [--streets streets.bin] [--reuse previous.csv] [--detour 1.2,1.3]
+///     [--queries previous.csv] [--otp-debug]
 ///
 /// --reuse takes the queries and OTP's answers from a previous --csv, so
 /// changes to our planner can be measured without asking OTP again.
@@ -83,6 +84,14 @@ Future<void> main(List<String> args) async {
       otpFailed.add(f[10] == 'true');
     }
   } else {
+    // The same queries as a previous run, asking OTP again (--queries), or new.
+    final same = arg('--queries');
+    if (same != null) {
+      for (final l in File(same).readAsLinesSync().skip(1).where((l) => l.isNotEmpty)) {
+        final f = l.split(',');
+        queries.add((double.parse(f[1]), double.parse(f[2]), double.parse(f[3]), double.parse(f[4]), int.parse(f[5])));
+      }
+    }
     while (queries.length < n) {
       final a = rnd.nextInt(tt.stopCount), b = rnd.nextInt(tt.stopCount);
       final (la, lo) = around(a, 300);
@@ -91,18 +100,23 @@ Future<void> main(List<String> args) async {
       if (d < 1000 || d > 14000) continue;
       queries.add((la, lo, lb, lq, 6 * 3600 + rnd.nextInt(16 * 3600)));
     }
-    theirs.addAll(List.filled(n, null));
-    theirBuses.addAll(List.filled(n, 0));
-    otpFailed.addAll(List.filled(n, false));
+    final n2 = queries.length;
+    theirs.addAll(List.filled(n2, null));
+    theirBuses.addAll(List.filled(n2, 0));
+    otpFailed.addAll(List.filled(n2, false));
+    // OTP removes some itineraries before answering (too much walking or
+    // cost compared with others), sometimes the earliest one. --otp-debug
+    // asks it to keep them, so the comparison is against everything it found.
+    final debug = args.contains('--otp-debug') ? ',debugItineraryFilter:true' : '';
     var next = 0, done = 0;
     Future<void> worker() async {
       while (true) {
         final i = next++;
-        if (i >= n) return;
+        if (i >= n2) return;
         final (la, lo, lb, lq, t) = queries[i];
         final r = await ask(
           '{plan(from:{lat:$la,lon:$lo},to:{lat:$lb,lon:$lq},date:"$date",time:"${clock(t)}",'
-          'numItineraries:5,transportModes:[{mode:WALK},{mode:TRANSIT}])'
+          'numItineraries:5,transportModes:[{mode:WALK},{mode:TRANSIT}]$debug)'
           '{itineraries{endTime legs{mode}}}}',
         );
         otpFailed[i] = r == null;
@@ -113,7 +127,7 @@ Future<void> main(List<String> args) async {
             theirBuses[i] = (it['legs'] as List).where((l) => l['mode'] == 'BUS').length;
           }
         }
-        if (++done % 200 == 0) stdout.writeln('  OTP $done / $n');
+        if (++done % 200 == 0) stdout.writeln('  OTP $done / $n2');
       }
     }
 
@@ -162,8 +176,8 @@ Future<void> main(List<String> args) async {
       tt,
       RouterConfig(
         detour: detour,
-        link: double.parse(arg('--link') ?? '0.5'),
-        maxAccess: double.parse(arg('--access') ?? '3000'),
+        link: double.parse(arg('--link') ?? '0'),
+        maxAccess: double.parse(arg('--access') ?? '2700'),
       ),
       streets,
     );

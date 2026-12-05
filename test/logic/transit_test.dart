@@ -174,15 +174,34 @@ void main() {
       expect(g.snap(-34.9, -56.0), isNull); // 11 km away
     });
 
-    test('walking follows the streets, not the straight line', () {
+    // OTP 2.7: turning 90° walking costs 90 / 20 / 1.33 s.
+    const corner = 90 / 20 / 1.33;
+
+    test('walking follows the streets and pays for turning, as OTP does', () {
       final g = ell();
       final w = g.walker();
       final a = g.snap(-35.0, -56.0 + 900 / (111320 * 0.8191))!; // 100 m before the corner
       final b = g.snap(-35.0 + 100 / 111320, -56.0 + 1000 / (111320 * 0.8191))!; // 100 m after
       w.run(a, 5000);
-      expect(w.to(b), closeTo(200, 2)); // around the corner (straight: 141 m)
+      // Around the corner, 200 m (straight: 141 m), plus the turn.
+      expect(w.to(b), closeTo(200 / 1.33 + corner, 0.5));
       w.run(a, 150);
       expect(w.to(b), double.infinity); // beyond the limit
+    });
+
+    test('a pedestrian traffic light adds 15 s; a dead end or a bend adds nothing', () {
+      final base = ell();
+      final g = StreetGraph(base.lat, base.lng, base.eu, base.ev, base.elen,
+          nodeFlags: Uint8List.fromList([StreetGraph.real, StreetGraph.real | StreetGraph.signals, StreetGraph.real]));
+      final a = g.snap(-35.0, -56.0 + 900 / (111320 * 0.8191))!;
+      final b = g.snap(-35.0 + 100 / 111320, -56.0 + 1000 / (111320 * 0.8191))!;
+      final w = g.walker()..run(a, 5000);
+      expect(w.to(b), closeTo(200 / 1.33 + corner + 15, 0.5));
+      // The corner as a mere bend of one street (not an intersection).
+      final bend = StreetGraph(base.lat, base.lng, base.eu, base.ev, base.elen,
+          nodeFlags: Uint8List.fromList([StreetGraph.real, 0, StreetGraph.real]));
+      final w2 = bend.walker()..run(bend.snap(-35.0, -56.0 + 900 / (111320 * 0.8191))!, 5000);
+      expect(w2.to(bend.snap(-35.0 + 100 / 111320, -56.0 + 1000 / (111320 * 0.8191))!), closeTo(200 / 1.33, 0.5));
     });
 
     test('the street graph survives encode and decode (to a meter)', () {
@@ -193,11 +212,17 @@ void main() {
       expect(back.lat[2], closeTo(g.lat[2], 1e-5));
       expect(back.lng[1], closeTo(g.lng[1], 1e-5));
       expect(back.elen[0], 1000);
+      final flags = StreetGraph(g.lat, g.lng, g.eu, g.ev, g.elen,
+          nodeFlags: Uint8List.fromList([StreetGraph.real, 0, StreetGraph.real | StreetGraph.signals]),
+          edgeFlags: Uint8List.fromList([StreetGraph.steps, 0]));
+      final back2 = StreetGraph.decode(flags.encode());
+      expect(back2.nodeFlags, flags.nodeFlags);
+      expect(back2.edgeFlags, flags.edgeFlags);
     });
 
     test('the planner walks the streets to reach a stop', () {
       // The stop is 141 m away in a straight line but 200 m by the streets
-      // (around the corner): the walk takes 200 m at 1.33 m/s.
+      // (around the corner): 200 m at 1.33 m/s, plus the turn.
       final g = ell();
       const kx = 111320 * 0.8191;
       final tt = Timetable(
@@ -220,9 +245,35 @@ void main() {
       )!;
       final access = j.legs.first as WalkLeg;
       expect(access.to, 'S');
-      expect(access.end - access.start, closeTo(200 / 1.33, 2));
+      expect(access.end - access.start, closeTo(200 / 1.33 + corner, 1));
       expect(j.legs.whereType<BusLeg>().single.line, 'N');
     });
+  });
+
+  test('walks between stops: only the nearest stop of each line, as OTP builds them', () {
+    // From A, two stops of the same line L1 are near: B (110 m) and C (220 m).
+    // Only B gets a walk; C would only add a later place to catch the same
+    // bus. D is on another line, so it gets one too. The last stop of a line
+    // doesn't count (nobody boards there).
+    const ids = ['A', 'B', 'C', 'D', 'Z'];
+    final tt = Timetable(
+      stopIds: ids,
+      stopNames: ids,
+      lat: Float64List.fromList([-34.9, -34.9, -34.9, -34.899, -34.95]),
+      lng: Float64List.fromList([-56.2, -56.1988, -56.1976, -56.2, -56.3]),
+      routes: const ['L1', 'L2'],
+      patterns: [
+        Pattern(0, Int32List.fromList([1, 2, 4]),
+            Int32List.fromList([hm(8, 0), hm(8, 1), hm(8, 9)]),
+            Int32List.fromList([hm(8, 0), hm(8, 1), hm(8, 9)])),
+        Pattern(1, Int32List.fromList([3, 4]),
+            Int32List.fromList([hm(8, 0), hm(8, 9)]),
+            Int32List.fromList([hm(8, 0), hm(8, 9)])),
+      ],
+    );
+    final r = Router(tt);
+    final from = {for (final (t, _) in r.footpathsFrom(0)) ids[t]};
+    expect(from, {'B', 'D'});
   });
 }
 
