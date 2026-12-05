@@ -105,26 +105,27 @@ Al principio, si a una parada se llegaba en bus en una vuelta, una caminata más
 - `--reuse salida.csv`: repite la comparación sin volver a consultar a OTP; `--queries salida.csv` hace las mismas consultas a OTP de nuevo.
 - `--link`, `--access`, `--detour`: prueban variantes.
 
-## En el emulador de Android
+## En un teléfono
 
-`lib/main_bench.dart` descarga los archivos, los abre, arma el planificador y hace las mismas 2000 consultas, en modo profile. Medido el 5/12/2026 en el emulador `bondi_api35` (Android 15, x86_64). El emulador usa el procesador de la PC, así que estos tiempos son más cercanos a los de la PC que a los de un teléfono; en un teléfono de gama media hay que esperar entre 2 y 4 veces más.
+`lib/main_bench.dart` descarga los archivos, los abre, arma el planificador y hace las mismas 2000 consultas, en modo profile y en un isolate aparte (como la app). Medido el 5/12/2026 en un REDMI Note 15 (MediaTek Helio G99, 6 GB, Android 15), un teléfono de gama media, y en el emulador `bondi_api35` (x86_64, usa el procesador de la PC):
 
-| Paso | Tiempo |
-|---|---|
-| Descomprimir los dos archivos (514 KB) | 7 ms |
-| Abrir los horarios | 39 ms |
-| Abrir las calles | 188 ms |
-| Armar el planificador (35.609 caminatas entre paradas) | 526 ms |
-| Una consulta, primera pasada | media 6,1 ms; p50 5,5; p90 8,7; p99 20,3; máx. 41,7 ms |
-| Una consulta, segunda pasada | media 5,1 ms; p50 5,0; p90 7,0; p99 10,0; máx. 14,1 ms |
+| Paso | Teléfono | Emulador |
+|---|---|---|
+| Descomprimir los dos archivos (520 KB) | 9 ms | 7 ms |
+| Abrir los horarios | 30 ms | 39 ms |
+| Abrir las calles | 158 ms | 188 ms |
+| Armar el planificador (35.609 caminatas entre paradas) | 502 ms | 526 ms |
+| `route()`, la llegada más temprana (2000 consultas) | p50 12,6 ms; p90 15,6; p99 18,0; máx. 33,5 | p50 5,0; p90 7,0; p99 10,0; máx. 14,1 |
+| `routeOptions()`, lo que pide la app: 5 opciones con la forma de las caminatas (500 consultas) | p50 39 ms; p90 58; p99 71; máx. 93 | — |
+| Memoria del planificador armado | ~50 MB | ~40 MB |
 
-Las 2000 consultas dan la misma hora de llegada que en la PC. La memoria del proceso pasa de 240 MB (la app vacía, ya con los archivos descargados) a 275 MB con todo armado y 281 MB después de las consultas: el planificador ocupa unos 40 MB.
+En el teléfono las 2000 consultas dan la misma hora de llegada que en la PC. Abrir y armar tarda ~0,7 s, en segundo plano; una búsqueda con alternativas, ~40 ms.
 
-Para repetirlo: servir una carpeta con `weekday.bin.gz`, `streets.bin.gz` y un `queries.csv` (el `--csv` de `compare_otp.dart`) con `python -m http.server 8765`, y correr `flutter run --profile -t lib/main_bench.dart`. El emulador llega a la PC en `10.0.2.2`; para un teléfono, `--dart-define=BENCH_URL=http://<ip de la PC>:8765`.
+Para repetirlo: servir una carpeta con `weekday.bin.gz`, `streets.bin.gz` y un `queries.csv` (el `--csv` de `compare_otp.dart`) con `python -m http.server 8765`, y correr `flutter run --profile -t lib/main_bench.dart`. El emulador llega a la PC en `10.0.2.2`; un teléfono por USB, con `adb reverse tcp:8765 tcp:8765` y `--dart-define=BENCH_URL=http://127.0.0.1:8765`. Los resultados salen en pantalla y en el log.
 
 ## Falta
 
-- Medirlo en un teléfono real (en el emulador: abrir y armar ~760 ms, ~5 ms por consulta, ~40 MB; con las alternativas, más).
+- Hacer las búsquedas en un isolate: `routeOptions` corre en el hilo de la interfaz, y en un teléfono de gama media son 40–90 ms (unos cuadros de animación perdidos al buscar).
 - Las caminatas entre paradas guardadas en el archivo, para que abrir la app no se trabe medio segundo (hoy se arman en el isolate).
 - Comparar sábado y domingo, y otra muestra de consultas. Las alternativas se miden solo contra la hora de llegada de OTP, no contra la lista que OTP muestra.
 - Un solo `Router` compartido por los tipos de día (hoy cada uno lleva su grafo de calles).
