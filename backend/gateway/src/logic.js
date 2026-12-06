@@ -97,7 +97,18 @@ export const MAX_AGE_S = 180;
 export function arrivalsAt({ lat, lng, lines, buses, nowS, routeMeters = new Map(), perLine = 4 }) {
   const wanted = new Set(lines);
   const byLine = new Map();
+  // The Intendencia sometimes lists one bus twice, with two variants of its
+  // line and positions ~100 m apart (seen 2026-12-06: 50:955 on the 142, to
+  // Punta Gorda and to Plaza España). The phone follows a bus by its id, so
+  // only the record nearest the stop is kept.
+  const nearest = new Map();
   for (const b of buses) {
+    if (!wanted.has(b.line)) continue;
+    const d = meters(lat, lng, b.lat, b.lng);
+    const seen = nearest.get(b.id);
+    if (!seen || d < seen.d) nearest.set(b.id, { b, d });
+  }
+  for (const { b } of nearest.values()) {
     if (!wanted.has(b.line)) continue;
     if (b.t != null && nowS - b.t > MAX_AGE_S) continue;
     const straight = meters(lat, lng, b.lat, b.lng);

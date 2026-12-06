@@ -120,6 +120,7 @@ function Abrir-App($modo) {
 # descarga directo el APK de la demo del ultimo release de GitHub (scripts/bondi.ps1 apk lo compila).
 $UrlCodigo = 'https://github.com/Felichz/bondi-uy'
 $UrlApk = 'https://github.com/Felichz/bondi-uy/releases/latest/download/BondiUY-demo.apk'
+$UrlBackend = 'https://api.bondiuy.medanolabs.com'
 
 function Compilar-Web {
   Paso "Compilando la demo web (base $Base)"
@@ -136,14 +137,14 @@ function Compilar-Web {
 }
 
 function Compilar-Apk {
-  # La demo (viajes grabados) y la app real (GPS, planifica en el telefono;
-  # sin BACKEND_URL no hay buses en vivo y la busqueda usa Photon publico).
+  # La demo (viajes grabados) y la app real (GPS, planifica en el telefono,
+  # buses en vivo y busqueda de lugares por nuestro backend).
   New-Item -ItemType Directory -Force (Join-Path $Raiz 'dist') | Out-Null
   foreach ($a in @(@('demo', 'BondiUY-demo.apk'), @('real', 'BondiUY.apk'))) {
     Paso "Compilando $($a[1]) (modo $($a[0]))"
     Push-Location $Raiz
     try {
-      & $Flutter build apk --release --no-pub "--dart-define=BONDI_MODO=$($a[0])"
+      & $Flutter build apk --release --no-pub "--dart-define=BONDI_MODO=$($a[0])" "--dart-define=BACKEND_URL=$UrlBackend"
       if ($LASTEXITCODE -ne 0) { Falla 'no compilo (si cambio pubspec.yaml: bondi deps)' }
       Copy-Item (Join-Path $Raiz 'build\app\outputs\flutter-apk\app-release.apk') (Join-Path $Raiz "dist\$($a[1])") -Force
     } finally { Pop-Location }

@@ -78,6 +78,22 @@ test('arrivals keep the lines of the stop, near and live buses, nearest first', 
   assert.ok(out[0].min < out[1].min);
 });
 
+test('a bus the Intendencia lists twice arrives once, the nearest record', () => {
+  const nowS = 1_000_000;
+  const out = arrivalsAt({
+    lat: -34.9,
+    lng: -56.16,
+    lines: ['142'],
+    nowS,
+    buses: [
+      { id: '50:955', line: '142', dest: 'PUNTA GORDA', lat: -34.905, lng: -56.16, t: nowS },
+      { id: '50:955', line: '142', dest: 'PLAZA ESPAÑA', lat: -34.904, lng: -56.16, t: nowS },
+    ],
+  });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].dest, 'PLAZA ESPAÑA');
+});
+
 test('a route distance from the Intendencia replaces the estimate', () => {
   const nowS = 1_000_000;
   const out = arrivalsAt({

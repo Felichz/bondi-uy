@@ -1,6 +1,8 @@
 # Backend
 
-La app habla con un solo servidor nuestro, `BACKEND_URL` (`https://api.bondiuy.medanolabs.com`). Detrás de él hay tres piezas, todas gratis para unos 100 usuarios:
+La app habla con un solo servidor nuestro, `BACKEND_URL` (`https://api.bondiuy.medanolabs.com`), un Cloudflare Worker en el plan gratis (sin tarjeta). Está desplegado desde el 6/12/2026 y la Intendencia le responde desde Cloudflare: posiciones en vivo y llegadas por parada.
+
+Los viajes ya no pasan por acá: la app los planifica en el teléfono (`docs/planner.md`). OTP en Cloud Run queda como opción (pide tarjeta en Google Cloud) y la app solo lo usa con `--dart-define=PLANNER=otp`; sin `OTP_URL`, `/v1/plan` responde 503 y el cron no hace nada.
 
 ```
 App ──► api.bondiuy.medanolabs.com (Cloudflare Worker, backend/gateway)
@@ -32,7 +34,9 @@ Lo que da la Intendencia hoy, medido el 4/12/2026:
 | `/buses/gtfs/static/latest/version.txt` | 200, cambia cuando hay GTFS nuevo |
 | Token | Dura 300 s y no tiene refresh token |
 
-Los endpoints de `/api/transportepublico` no tienen ese bloqueo: pedidos sin credenciales desde EE. UU. llegan a la API ("Authentication parameters missing"), que es lo que necesita el gateway desde Cloudflare. Falta confirmarlo con credenciales desde Cloudflare cuando se despliegue; si la Intendencia lo bloqueara, habría que sacar las llamadas desde un servidor en Uruguay.
+Los endpoints de `/api/transportepublico` no tienen ese bloqueo: confirmado el 6/12/2026 con credenciales desde Cloudflare (`/v1/buses` y `/v1/arrivals` responden con datos de hace un segundo).
+
+La Intendencia a veces lista un mismo bus dos veces, con dos variantes de su línea y posiciones a ~100 m (el 50:955 del 142, el 6/12/2026). Las llegadas de una parada se quedan con el registro más cercano, porque el teléfono sigue a cada bus por su id.
 
 Todavía no sabemos qué responde exactamente cuando se pasa el límite: no manda headers de rate limit. El gateway trata cualquier 429 o 5xx como "esperar".
 
@@ -52,6 +56,8 @@ Para que no tarde en la primera búsqueda:
 Solo el gateway puede llamarlo: Cloud Run exige un token de Google y el Worker lo firma con la clave de `otp-invoker`.
 
 ## Armado (una vez)
+
+Hecho el 6/12/2026: el gateway (paso 4, sin `GCP_SA_KEY` ni `OTP_URL`) y la app (paso 5, `bondi apk` ya compila `BondiUY.apk` con `BACKEND_URL`). Falta el paso 1: el secreto cargado en el Worker es el viejo; al regenerarlo, volver a correr los dos `wrangler secret put`. Los pasos 2 y 3 (Google Cloud) solo hacen falta para volver a tener OTP.
 
 1. **Regenerar el secreto de la Intendencia.** El viejo quedó en commits públicos de `main`. Se hace en https://api.montevideo.gub.uy, en Aplicaciones → Regenerar. Copiarlo a `config/dev.json` (local, fuera de git).
 2. **Google Cloud.** Instalar `gcloud`, entrar con `gcloud auth login` y dar de alta la tarjeta en un billing account. Después:
