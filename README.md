@@ -21,6 +21,14 @@ Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usua
   <img src="docs/readme/02-trip-light.webp" width="100%" alt="BondiUY, three phone screenshots. From the map to your stop. The demo replays trips recorded from the real network, so it needs no GPS and no server. 1, Pick where you’re going. 2, Choose a trip. 3, Ride, and get off at the right stop.">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/00-film-dark.webp">
+  <img src="docs/readme/00-film-light.webp" width="100%" alt="BondiUY product film, 28 seconds, made from frames of the real app in demo mode. A tap on Plaza Independencia and the trip options appear: the median search takes 39 ms on a mid-range Android phone. The options screen changes through its seven styles, light and dark. Then accessibility: each step read aloud, text up to 200% and bold, high contrast at 7:1, and the app's own accessibility settings. It ends on Try the demo at bondiuy.medanolabs.com.">
+</picture>
+
+The film is a HyperFrames project in [video/](video/SPEC.md), built from frames of the real app
+(`flutter test video/capture_test.dart`).
+
 ## Accessibility
 
 With a screen reader on, each step of the trip is one heading that is read out when it changes; the bus minutes, the
