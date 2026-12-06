@@ -7,13 +7,16 @@
 //           "pero cambiás de ómnibus una vez y llegás 6 min más tarde (08:55)"
 //
 // An option that another one beats on every count (it arrives no later,
-// walks no more, changes bus no more) says so first, and which one:
+// walks no more, changes bus no more) says so first, and what it loses,
+// both lines about the card itself:
 //
-//   "Hay una opción mejor en todo"
-//   "La del 121 llega 4 min antes y caminás 300 m menos"
+//   "Peor en todo que la del 60"
+//   "Llegás 6 min más tarde y caminás 290 m más"
 //
 // so a card never reads as a gain against the recommended one while the
-// card before it is better in everything. The other options compare
+// card before it is better in everything. (Seen on a phone: "Hay una opción
+// mejor en todo / Con la del 60 llegás..." on the 144's card read as if the
+// card were the 60.) The other options compare
 // themselves with the recommended one; the
 // recommended one says what it is best at among all of them, and its weak
 // point (another card that walks less, with its price). One gain, at most two costs, in the order the person cares about
@@ -149,21 +152,21 @@ TripOption? betterInEverything(TripOption o, List<TripOption> all) {
 const _outdoneMeters = 50;
 
 OptionStory _outdoneStory(TripOption o, TripOption x, List<_Axis> order) {
-  final gains =
+  final losses =
       <String?>[
         for (final axis in order)
           switch (axis) {
             _Axis.walk =>
               o.walkMeters - x.walkMeters >= _outdoneMeters
-                  ? tx.outWalkLess(distance(o.walkMeters - x.walkMeters))
+                  ? tx.outWalkMore(distance(o.walkMeters - x.walkMeters))
                   : null,
             _Axis.transfers =>
-              x.transfers < o.transfers ? tx.outFewerChanges : null,
+              x.transfers < o.transfers ? tx.outMoreChanges : null,
             _Axis.time =>
-              _later(o, x) >= 1 ? tx.outEarlier(minutes(_later(o, x))) : null,
+              _later(o, x) >= 1 ? tx.outLater(minutes(_later(o, x))) : null,
           },
       ].whereType<String>();
-  return OptionStory(tx.storyOutdone, tx.outdoneBy(x.lines, gains));
+  return OptionStory(tx.outdoneBy(x.lines), tx.outdoneCost(losses));
 }
 
 OptionStory _recommendedStory(

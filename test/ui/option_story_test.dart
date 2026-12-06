@@ -178,15 +178,17 @@ void main() {
 
   // Seen on a phone: behind "Ver más", a card read "Caminás 900 m en lugar
   // de 1,4 km, pero..." while the card before it arrived sooner AND walked
-  // less. Each card was compared with the recommended one only.
+  // less. Each card was compared with the recommended one only. Both lines
+  // speak of the card itself (naming the better one as the subject read as
+  // if the card were that one).
   test('an option beaten on every count says so, and by which', () {
     final rec = _o('rec', '08:50', walk: 1400, recommended: true);
     final fast = _o('121', '08:40', walk: 400);
     final worse = _o('x', '08:44', walk: 900);
     expect(
       _read(storyOf(worse, [rec, fast, worse])),
-      'Hay una opción mejor en todo / '
-      'Con la del L0 caminás 500 m menos y llegás 4 min antes',
+      'Peor en todo que la del L0 / '
+      'Caminás 500 m más y llegás 4 min más tarde',
     );
     // Not beaten on every count: its gain against the recommended one.
     expect(

@@ -160,11 +160,11 @@ abstract class Texts {
 
   /// "pero A y B" / "but A and B".
   String but(Iterable<String> costs);
-  String get storyOutdone;
-  String outdoneBy(List<String> lines, Iterable<String> gains);
-  String outEarlier(String min);
-  String outWalkLess(String walk);
-  String get outFewerChanges;
+  String outdoneBy(List<String> lines);
+  String outdoneCost(Iterable<String> losses);
+  String outLater(String min);
+  String outWalkMore(String walk);
+  String get outMoreChanges;
   String choiceEarlier(String time, String? min);
   String choiceWalkLess(int meters);
   String choiceFewerChanges(int n);
@@ -604,17 +604,16 @@ class SpanishTexts extends Texts {
   @override
   String but(Iterable<String> costs) => 'pero ${costs.join(' y ')}';
   @override
-  String get storyOutdone => 'Hay una opción mejor en todo';
+  String outdoneBy(List<String> lines) =>
+      'Peor en todo que ${lines.isEmpty ? 'ir a pie' : 'la del ${lines.join(' + ')}'}';
   @override
-  String outdoneBy(List<String> lines, Iterable<String> gains) =>
-      '${lines.isEmpty ? 'Yendo a pie' : 'Con la del ${lines.join(' + ')}'} '
-      '${_list(gains, 'y')}';
+  String outdoneCost(Iterable<String> losses) => _capital(_list(losses, 'y'));
   @override
-  String outEarlier(String min) => 'llegás $min antes';
+  String outLater(String min) => 'llegás $min más tarde';
   @override
-  String outWalkLess(String walk) => 'caminás $walk menos';
+  String outWalkMore(String walk) => 'caminás $walk más';
   @override
-  String get outFewerChanges => 'cambiás menos de ómnibus';
+  String get outMoreChanges => 'cambiás más veces de ómnibus';
   @override
   String choiceEarlier(String time, String? min) =>
       min == null ? time : '$time · $min menos';
@@ -1215,17 +1214,16 @@ class EnglishTexts extends Texts {
   @override
   String but(Iterable<String> costs) => 'but ${costs.join(' and ')}';
   @override
-  String get storyOutdone => 'Another option is better on every count';
+  String outdoneBy(List<String> lines) =>
+      'Worse in every way than ${lines.isEmpty ? 'walking' : 'the ${lines.join(' + ')}'}';
   @override
-  String outdoneBy(List<String> lines, Iterable<String> gains) =>
-      '${lines.isEmpty ? 'On foot' : 'With the ${lines.join(' + ')}'} '
-      '${_list(gains, 'and')}';
+  String outdoneCost(Iterable<String> losses) => _capital(_list(losses, 'and'));
   @override
-  String outEarlier(String min) => 'you arrive $min sooner';
+  String outLater(String min) => 'you arrive $min later';
   @override
-  String outWalkLess(String walk) => 'you walk $walk less';
+  String outWalkMore(String walk) => 'you walk $walk more';
   @override
-  String get outFewerChanges => 'you change bus fewer times';
+  String get outMoreChanges => 'you change bus more times';
   @override
   String choiceEarlier(String time, String? min) =>
       min == null ? time : '$time · $min sooner';
@@ -1521,3 +1519,6 @@ String _list(Iterable<String> items, String and) {
   if (l.length < 2) return l.join();
   return '${l.take(l.length - 1).join(', ')} $and ${l.last}';
 }
+
+String _capital(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
