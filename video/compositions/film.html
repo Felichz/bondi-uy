@@ -6,36 +6,21 @@
       font-weight: 200 800;
     }
     #root {
-      --ground: #c9dff0;
-      --ink: #111318;
-      --soft: #2b3340;
-      --quiet: #4a5566;
-      --bubble: #f4f3ef;
-      --accent: #e0412f;
-      --bezel: #111318;
-      --bezel-edge: rgba(17, 19, 24, 0);
-      --shadow: rgba(17, 19, 24, 0.18);
+      --ground: var(--ed-ground, #c9dff0);
+      --ink: var(--ed-ink, #111318);
+      --soft: var(--ed-soft, #2b3340);
+      --quiet: var(--ed-quiet, #4a5566);
+      --bubble: var(--ed-bubble, #f4f3ef);
+      --accent: var(--ed-accent, #e0412f);
+      --bezel: var(--ed-bezel, #111318);
+      --bezel-edge: var(--ed-bezel-edge, rgba(17, 19, 24, 0));
+      --shadow: var(--ed-shadow, rgba(17, 19, 24, 0.18));
       position: absolute;
       inset: 0;
       background: var(--ground);
       font-family: "Bricolage Grotesque", sans-serif;
       color: var(--ink);
       overflow: hidden;
-    }
-    :root:not([data-theme="dark"]) #film-tap-dark,
-    :root[data-theme="dark"] #film-tap {
-      opacity: 0;
-    }
-    :root[data-theme="dark"] #root {
-      --ground: #1c2027;
-      --ink: #f0f2f6;
-      --soft: #c9d0da;
-      --quiet: #a3adbb;
-      --bubble: #2a2f39;
-      --accent: #f26e5c;
-      --bezel: #050608;
-      --bezel-edge: rgba(255, 255, 255, 0.1);
-      --shadow: rgba(0, 0, 0, 0.35);
     }
     /* The phone: a 495 x 1072 screen (the captures are 824 x 1784) in a 14 px bezel. */
     #film-phone {
@@ -227,12 +212,17 @@
     </div>
   </div>
   <script>
-    // The edition (index.html's "theme" variable): the ground and ink switch on
-    // data-theme, the app's screens on their file names.
+    // The edition (index.html's "theme" variable): the ground and ink through
+    // --ed-* on the host, the app's screens through their file names.
     const theme = ((window.__hyperframes?.getVariables?.() ?? {}).theme ?? (window.__hfVariables ?? {}).theme) === "dark" ? "dark" : "light";
-    // Both the host in index.html and this scene's #root carry the id.
     const root = document.querySelector('[data-composition-id="film"]');
-    document.documentElement.dataset.theme = theme;
+    // The dark edition's ground and ink, inherited from the host: #root reads --ed-* over its light values.
+    const dark = { "--ground": "#1c2027", "--ink": "#f0f2f6", "--soft": "#c9d0da", "--quiet": "#a3adbb", "--bubble": "#2a2f39", "--accent": "#f26e5c", "--bezel": "#050608", "--bezel-edge": "rgba(255, 255, 255, 0.1)", "--shadow": "rgba(0, 0, 0, 0.35)" };
+    document.querySelectorAll('[data-composition-id="film"]').forEach((e) => {
+      if (theme === "dark") for (const [k, v] of Object.entries(dark)) e.style.setProperty("--ed-" + k.slice(2), v);
+    });
+    // One video per edition (media is read before this script): hide the other one.
+    document.getElementById(theme === "dark" ? "film-tap" : "film-tap-dark").style.opacity = "0";
     if (theme === "dark") {
       root.querySelectorAll("[data-themed]").forEach((e) => (e.src = e.getAttribute("src").replace("-light", "-dark")));
     }
