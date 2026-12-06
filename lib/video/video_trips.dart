@@ -1,13 +1,13 @@
 // The trips recorded as videos: the same ones on the emulator
 // (integration_test/trips_video_test.dart) and in the browser
-// (lib/main_video.dart). Real OTP (the local server), the simulated world for
-// the user and the buses, a Monday at 8:15, time sped up.
+// (lib/main_video.dart). Planned on the device as in the app, the simulated
+// world for the user and the buses, a Monday at 8:15, time sped up.
 
 import '../contract/app_state.dart';
 import '../logic/app_controller.dart';
 import '../logic/ports.dart';
 import '../logic/services/catalog_assets.dart';
-import '../logic/services/otp.dart';
+import '../logic/services/local_planner.dart';
 import '../logic/simulation/recording.dart';
 import '../logic/simulation/simulated_world.dart';
 import '../ui/texts/texts.dart';
@@ -121,13 +121,9 @@ class _PlanAt implements TripPlanner {
   );
 }
 
-/// The app's controller for [trip], planning against the OTP at [otpUrl]
+/// The app's controller for [trip], planning on the device as the app does,
 /// with the world running [velocity] times faster than real time.
-AppController videoController(
-  VideoTrip trip, {
-  required String otpUrl,
-  required double velocity,
-}) {
+AppController videoController(VideoTrip trip, {required double velocity}) {
   final catalog = CatalogAssets();
   final world = SimulatedWorld(
     catalog: catalog,
@@ -136,7 +132,7 @@ AppController videoController(
     // Monday 8:15 in Montevideo (UTC-3).
     nowSimulated: DateTime.utc(2026, 11, 30, 11, 15),
   );
-  final plan = SimulatedPlanner(_PlanAt(PlannerOtp(url: otpUrl)), world);
+  final plan = SimulatedPlanner(_PlanAt(PlannerLocal(catalog: catalog)), world);
   return AppController(
     planner: plan,
     arrivals: SimulatedArrivals(world),

@@ -2,7 +2,7 @@
   "name": "bondiuy-api",
   "private": true,
   "type": "module",
-  "description": "BondiUY's backend gateway on Cloudflare Workers: Intendencia API (one Durable Object), OTP proxy, places.",
+  "description": "BondiUY's backend gateway on Cloudflare Workers: Intendencia API (one Durable Object) and places.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

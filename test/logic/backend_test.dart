@@ -1,12 +1,10 @@
 // The app's side of the backend (lib/logic/services/backend.dart and the
-// backend modes of the OTP planner and the address search).
+// backend mode of the address search).
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:bondi_uy/logic/ports.dart';
 import 'package:bondi_uy/logic/services/backend.dart';
-import 'package:bondi_uy/logic/services/otp.dart';
 import 'package:bondi_uy/logic/services/places.dart';
 import 'package:bondi_uy/contract/model.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -15,15 +13,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  test('the backend sends OTP the same query the app reads', () {
-    // The backend holds the query (phones only send variables): if the app
-    // asks for a new field, the backend must ask OTP for it too.
-    final js = File('backend/gateway/src/index.js').readAsStringSync();
-    final backend = RegExp(r'const PLAN_QUERY = `([\s\S]*?)`;').firstMatch(js)!;
-    String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
-    expect(norm(backend.group(1)!), norm(queryPlanOtp));
-  });
-
   test('arrivals: buses with their position, not live when stale', () {
     final json = {
       'at': 1796392453,
@@ -59,36 +48,6 @@ void main() {
       client: MockClient((_) async => http.Response('', 502)),
     );
     expect(down.arrivals('2971'), throwsA(isA<ServiceError>()));
-  });
-
-  test('the planner through the backend sends only the variables', () async {
-    late Map<String, dynamic> sent;
-    late Uri to;
-    final planner = PlannerOtp.backend(
-      'https://api.test',
-      client: MockClient((r) async {
-        to = r.url;
-        sent = jsonDecode(r.body) as Map<String, dynamic>;
-        return http.Response('{"data":{"plan":{"itineraries":[]}}}', 200);
-      }),
-    );
-    final trips = await planner.plan(
-      origin: const Coordinate(-34.889, -56.098),
-      destination: const Coordinate(-34.906, -56.205),
-      exit: DateTime.utc(2026, 12, 4, 17),
-    );
-    expect(trips, isEmpty);
-    expect(to.toString(), 'https://api.test/v1/plan');
-    expect(sent.containsKey('query'), isFalse);
-    expect(sent['variables'], {
-      'fromLat': -34.889,
-      'fromLon': -56.098,
-      'toLat': -34.906,
-      'toLon': -56.205,
-      'date': '2026-12-04',
-      'time': '14:00:00',
-      'n': 8,
-    });
   });
 
   test('the address search through the backend reads Photon\'s answer', () async {
@@ -135,20 +94,18 @@ void main() {
     expect(asked, 1);
   });
 
-  test('coming back after being hidden is noticed (it goes through inactive)', () {
+  test('the app is on screen unless it is hidden or paused', () {
     final screen = OnScreen();
     // A notification shade: inactive and back, never hidden.
-    expect(screen.change(AppLifecycleState.inactive), isFalse);
+    screen.change(AppLifecycleState.inactive);
     expect(screen.visible, isTrue);
-    expect(screen.change(AppLifecycleState.resumed), isFalse);
     // Home button: inactive, hidden, paused... then back.
     for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-      expect(screen.change(s), isFalse);
+      screen.change(s);
     }
     expect(screen.visible, isFalse);
-    expect(screen.change(AppLifecycleState.hidden), isFalse);
-    expect(screen.change(AppLifecycleState.inactive), isFalse);
-    expect(screen.change(AppLifecycleState.resumed), isTrue);
+    screen.change(AppLifecycleState.inactive);
+    screen.change(AppLifecycleState.resumed);
     expect(screen.visible, isTrue);
   });
 }

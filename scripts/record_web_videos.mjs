@@ -5,7 +5,7 @@
 //   flutter build web -t lib/main_video.dart -o build/web_video
 //   node scripts/record_web_videos.mjs [trips: 1 2 3 4 5] [--speed 15]
 //
-// Needs the local OTP on port 8080. Chrome is opened off screen (so it does
+// Chrome is opened off screen (so it does
 // not get in the way) with its throttling of hidden windows turned off; the
 // frames come from DevTools' screencast, at the size of a phone (412x892, 2x),
 // and are joined with ffmpeg at their real times. The app prints "VIDEO

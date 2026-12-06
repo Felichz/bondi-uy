@@ -1,5 +1,0 @@
-{
-  "server": {
-    "apiProcessingTimeout": "PT10S"
-  }
-}

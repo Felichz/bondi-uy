@@ -1,6 +1,6 @@
 // BondiUY's own backend (backend/gateway, docs/backend.md): the only server
 // the app talks to. It holds the Intendencia's credentials and its budget of
-// 10 calls per minute, OTP and the address search; phones never see a key.
+// 10 calls per minute, and the address search; phones never see a key.
 //
 // `--dart-define=BACKEND_URL=https://api.bondiuy.medanolabs.com`
 
@@ -77,18 +77,6 @@ StopArrival? _arrival(Map<String, dynamic> e, {required bool live}) {
   );
 }
 
-/// Wakes OTP up (Cloud Run starts it when nobody used it for a while), so the
-/// first plan does not wait. Nobody waits for the answer.
-void warmBackend(String base, {http.Client? client}) {
-  final c = client ?? http.Client();
-  unawaited(
-    c
-        .get(Uri.parse('$base/v1/warm'))
-        .timeout(const Duration(seconds: 5))
-        .then((_) {}, onError: (_) {}),
-  );
-}
-
 /// Does not ask for arrivals while the app is in the background: nobody looks
 /// at them, and each one is a request to the backend. The callers keep the
 /// last value they had (as with a network error).
@@ -107,22 +95,12 @@ class ForegroundArrivals implements ArrivalSource {
   }
 }
 
-/// Follows the app's lifecycle: whether it is on screen, and when it comes
-/// back after being hidden (the moment to wake OTP up).
+/// Follows the app's lifecycle: whether it is on screen. A notification
+/// shade only makes it `inactive`, and it is still seen.
 class OnScreen {
   bool visible = true;
-  bool _wasHidden = false;
 
-  /// Takes a new state; true when the app came back after being hidden.
-  /// (Coming back goes through `inactive` before `resumed`.)
-  bool change(AppLifecycleState s) {
-    final resumed = s == AppLifecycleState.resumed;
-    final cameBack = resumed && _wasHidden;
-    if (resumed) _wasHidden = false;
-    if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) {
-      _wasHidden = true;
-    }
-    visible = resumed || s == AppLifecycleState.inactive;
-    return cameBack;
+  void change(AppLifecycleState s) {
+    visible = s == AppLifecycleState.resumed || s == AppLifecycleState.inactive;
   }
 }

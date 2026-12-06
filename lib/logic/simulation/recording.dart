@@ -3,7 +3,7 @@
 
 import '../../contract/model.dart';
 import '../ports.dart';
-import '../services/otp.dart';
+import '../services/plan_format.dart';
 
 /// Always returns the recorded OTP plan, with the times shifted so that
 /// the first itinerary departs ~[advance] after "now".

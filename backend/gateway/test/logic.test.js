@@ -6,7 +6,6 @@ import {
   compactBus,
   meters,
   parseLines,
-  planVariables,
 } from '../src/logic.js';
 
 test('the budget never allows more than 9 calls in a minute', () => {
@@ -116,15 +115,4 @@ test('parseLines cleans and caps the list', () => {
   assert.deepEqual(parseLines('60, 141,,<script>,D10'), ['60', '141', 'D10']);
   assert.equal(parseLines(Array.from({ length: 50 }, (_, i) => i).join(',')).length, 40);
   assert.deepEqual(parseLines(null), []);
-});
-
-test('planVariables accepts the app variables and refuses points outside Montevideo', () => {
-  const ok = { fromLat: -34.9, fromLon: -56.1, toLat: -34.91, toLon: -56.2, date: '2026-12-04', time: '14:00:00', n: 8 };
-  assert.deepEqual(planVariables({ variables: ok }).variables, ok);
-  assert.equal(planVariables({ variables: { ...ok, n: 50 } }).variables.n, 8);
-  // The emulator's default location (Mountain View) and NaN never reach OTP.
-  assert.equal(planVariables({ variables: { ...ok, fromLat: 37.42, fromLon: -122.08 } }).error, 'from');
-  assert.equal(planVariables({ variables: { ...ok, toLat: NaN } }).error, 'to');
-  assert.equal(planVariables({ variables: { ...ok, date: 'tomorrow' } }).error, 'date');
-  assert.equal(planVariables(null).error, 'body');
 });

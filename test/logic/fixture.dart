@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:bondi_uy/contract/model.dart';
 import 'package:bondi_uy/logic/ports.dart';
-import 'package:bondi_uy/logic/services/otp.dart';
+import 'package:bondi_uy/logic/services/plan_format.dart';
 
 const routeFixture = 'test/fixtures/trip_saldanha_plaza_otp_v2.json';
 

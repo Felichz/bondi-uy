@@ -9,15 +9,16 @@ import 'logic/transit/streets.dart';
 import 'logic/transit/timetable.dart';
 
 /// Measures the on-device planner on a phone or emulator: decoding the
-/// packs, building the router, and the 2000 queries of the OTP comparison.
+/// packs, building the router, and 2000 queries.
 ///
 ///   python -m http.server 8765   (in a folder with weekday.bin.gz,
 ///                                 streets.bin.gz and queries.csv)
 ///   flutter run --profile -t lib/main_bench.dart \
 ///     --dart-define=BENCH_URL=http://10.0.2.2:8765
 ///
-/// queries.csv is a --csv from tool/compare_otp.dart; its "ours" column is
-/// the desktop result, so the run also checks that the phone gives the same
+/// queries.csv has one query per row and an "ours" column with the desktop
+/// result (the one used on 5/12/2026 came from the OTP comparison tool,
+/// removed with OTP; see docs/planner.md), so the run also checks that the phone gives the same
 /// arrivals. Results go to the log (and the screen).
 void main() => runApp(const _Bench());
 

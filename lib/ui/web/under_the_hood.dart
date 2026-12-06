@@ -166,7 +166,7 @@ String _filePiece(Piece p) => switch (p) {
   Piece.recommender => 'lib/logic/trip/recommender.dart',
   Piece.location => 'lib/logic/services/gps_location.dart',
   Piece.arrivals => 'lib/logic/services/backend.dart',
-  Piece.planner => 'lib/logic/services/otp.dart',
+  Piece.planner => 'lib/logic/services/local_planner.dart',
   Piece.catalog => 'lib/logic/services/catalog_assets.dart',
   Piece.places => 'lib/logic/services/places.dart',
 };

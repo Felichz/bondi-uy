@@ -49,9 +49,10 @@ tracking from the Intendencia de Montevideo API fused with the user's own GPS
   "Ya llegué" — "I arrived") for when detection fails.
 - Arrival: a brief "¡Llegaste!" ("You arrived!") confirmation, then back to search with a clean map.
 - Explore (no trip): bus stops on the map; tapping one shows its upcoming arrivals.
-- Data sources: OTP 2.7 (GraphQL, local server with the MVD GTFS + Uruguay OSM),
-  Montevideo `transporteRest/siguientesParada/{stop}` for ETAs and bus
-  positions, GTFS shapes/stops bundled as GeoJSON assets.
+- Data sources: trips planned on the phone (RAPTOR over the MVD GTFS and the
+  OSM streets, bundled; docs/planner.md), live bus positions and arrivals
+  from the Intendencia's API through our backend (docs/backend.md), GTFS
+  shapes/stops bundled as GeoJSON assets.
 
 ## Capabilities and Constraints
 
@@ -62,8 +63,8 @@ tracking from the Intendencia de Montevideo API fused with the user's own GPS
 - UI languages: Spanish (Uruguay, voseo) and English (2026-10-31, for the
   portfolio audience); device language by default, `?lang=` on the web, and
   an ES/EN toggle. All copy lives in the UI layer (`lib/ui/texts/`).
-- Demo mode (`BONDI_MODO=demo`, default on the web): five real OTP trips
-  recorded from Malvín, simulated user and buses, adjustable time speed. No
+- Demo mode (`BONDI_MODO=demo`, default on the web): five real trips
+  recorded from Malvín (planned with OTP 2.7, which the app used then), simulated user and buses, adjustable time speed. No
   backend needed, so anyone can try it (web demo and APK).
 - Must be testable without a device: deterministic replays of recorded or
   synthetic trips (OTP responses, GPS streams, ETA snapshots) with real

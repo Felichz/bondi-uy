@@ -4,7 +4,7 @@
 #
 #   bash scripts/record_trip_videos.sh [trips: 1 2 3 4 5] [--speed 15]
 #
-# Needs the emulator running and the local OTP on port 8080. Start the
+# Needs the emulator running. Start the
 # emulator with enough memory and the GPU, or Android kills processes while
 # the app is installed and recorded (and the video is choppy):
 #

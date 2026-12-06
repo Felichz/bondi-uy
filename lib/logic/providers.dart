@@ -5,19 +5,17 @@
 //
 // Execution mode (`--dart-define=BONDI_MODO=...`):
 //   real      phone GPS. Trips are planned on the phone (assets/planner, see
-//             docs/planner.md); with `--dart-define=PLANNER=otp` they come
-//             from OTP: `BACKEND_URL` if set (through our backend), else
-//             `OTP_URL`. The buses and address search use `BACKEND_URL` when
-//             it is set, and public Photon and no live buses otherwise
-//             (development) (default)
+//             docs/planner.md). The buses and address search use
+//             `BACKEND_URL` when it is set, and public Photon and no live
+//             buses otherwise (development) (default)
 //   demo      no servers: real trips recorded from Malvín to several
 //             destinations, the user and the buses move on their own, with
 //             time accelerated (default on the web). Reports its calls
 //             (traces) so the web presentation can show the app from inside
-//   simulado  trips planned on the phone (OTP with PLANNER=otp), but the
+//   simulado  trips planned on the phone, but the
 //             user and the buses move on their own; a long press on the map
 //             puts the user there
-//   grabado   no network: a single recorded OTP plan + simulated world (tests)
+//   grabado   no network: a single recorded plan + simulated world (tests)
 
 import 'dart:convert';
 
@@ -35,7 +33,6 @@ import 'traced.dart';
 import 'services/catalog_assets.dart';
 import 'services/places.dart';
 import 'services/backend.dart';
-import 'services/otp.dart';
 import 'services/gps_location.dart';
 import 'services/local_planner.dart';
 import 'simulation/demo.dart';
@@ -62,10 +59,6 @@ const fixtureRecorded = 'test/fixtures/trip_saldanha_plaza_otp_v2.json';
 
 final appModeProvider = Provider<AppMode>((_) => modeFromEnvironment());
 
-/// `--dart-define=PLANNER=otp`: the real mode plans trips with OTP instead of
-/// the on-device planner.
-const plannerOtp = String.fromEnvironment('PLANNER') == 'otp';
-
 /// Calls between pieces, demo only (not listening to them costs nothing).
 final tracesLogicProvider = Provider<Traces?>((ref) {
   if (ref.watch(appModeProvider) != AppMode.demo) return null;
@@ -82,13 +75,9 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
   switch (mode) {
     case AppMode.real:
       final backend = backendUrl.isNotEmpty;
-      if (backend) warmBackend(backendUrl);
       final foreground = _foreground(ref);
       return AppController(
-        planner:
-            plannerOtp
-                ? (backend ? PlannerOtp.backend(backendUrl) : PlannerOtp())
-                : PlannerLocal(catalog: catalog),
+        planner: PlannerLocal(catalog: catalog),
         arrivals:
             backend
                 ? ForegroundArrivals(BackendArrivals(backendUrl), foreground)
@@ -121,8 +110,6 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
       final base =
           mode == AppMode.recorded
               ? _PlannerOfAsset(fixtureRecorded)
-              : plannerOtp
-              ? PlannerOtp()
               : PlannerLocal(catalog: catalog);
       final plan = SimulatedPlanner(base, world);
       final c = AppController(
@@ -185,14 +172,13 @@ final overridesLogic = <Override>[
   tracesProvider.overrideWith((ref) => ref.watch(tracesLogicProvider)),
 ];
 
-/// Whether the app is on screen. Coming back to it after a while also wakes
-/// OTP up, which Cloud Run may have stopped meanwhile.
+/// Whether the app is on screen.
 bool Function() _foreground(Ref ref) {
   final screen = OnScreen();
   final listener = AppLifecycleListener(
     binding: WidgetsBinding.instance,
     onStateChange: (s) {
-      if (screen.change(s) && backendUrl.isNotEmpty) warmBackend(backendUrl);
+      screen.change(s);
     },
   );
   ref.onDispose(listener.dispose);

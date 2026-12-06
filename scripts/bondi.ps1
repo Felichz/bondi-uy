@@ -1,21 +1,20 @@
 # BondiUY: un solo comando para todo.
 #
-#   bondi                 abre la app en modo simulado (prende OTP y emulador si hace falta)
+#   bondi                 abre la app en modo simulado (prende el emulador si hace falta)
 #   bondi demo            abre la demo (viajes grabados, sin servidores) en el emulador
 #   bondi web             compila la demo web en build\web (para bondiuy.medanolabs.com o el portfolio)
-#   bondi apk             compila dist\BondiUY-demo.apk (la demo) y dist\BondiUY.apk (la app real)
+#   bondi apk             compila dist\BondiUY-demo.apk (la demo), dist\BondiUY.apk (la app real)
+#                         y dist\BondiUY-dev.apk (modo simulado, para probar)
 #   bondi real            usa GPS y buses reales (necesita config/dev.json para buses en vivo)
-#   bondi grabado         sin OTP: viaje grabado Saldanha da Gama -> Plaza Independencia
+#   bondi grabado         sin red: viaje grabado Saldanha da Gama -> Plaza Independencia
 #   bondi test            corre todas las pruebas (capturas en build/capturas)
-#   bondi otp             solo prende el servidor OTP
 #   bondi emulador        solo prende el emulador
 #   bondi deps            actualiza dependencias (tras cambiar pubspec.yaml)
-#   bondi parar           apaga el servidor OTP
 #
 # (Sin tildes a proposito: PowerShell 5.1 lee mal los .ps1 UTF-8 sin BOM.)
 
 param(
-  [ValidateSet('simulado', 'real', 'grabado', 'demo', 'web', 'apk', 'test', 'otp', 'emulador', 'deps', 'parar', 'ayuda')]
+  [ValidateSet('simulado', 'real', 'grabado', 'demo', 'web', 'apk', 'test', 'emulador', 'deps', 'ayuda')]
   [string]$Comando = 'simulado',
   # Solo para `web`: ruta donde se va a servir (el portfolio usa /apps/bondiuy/).
   [string]$Base = '/'
@@ -28,38 +27,10 @@ $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $Adb = Join-Path $Sdk 'platform-tools\adb.exe'
 $EmuExe = Join-Path $Sdk 'emulator\emulator.exe'
 $Avd = 'bondi_api35'
-$OtpDir = Join-Path $env:USERPROFILE 'otp'
-$OtpJar = Join-Path $OtpDir 'otp-shaded-2.7.0.jar'
-$OtpUrl = 'http://localhost:8080/otp/'
 
 function Paso($texto) { Write-Host "`n==> $texto" -ForegroundColor Cyan }
 function Ok($texto) { Write-Host "    $texto" -ForegroundColor Green }
 function Falla($texto) { Write-Host "    $texto" -ForegroundColor Red; exit 1 }
-
-function OtpVivo {
-  try { Invoke-WebRequest -Uri $OtpUrl -UseBasicParsing -TimeoutSec 3 | Out-Null; return $true }
-  catch { return $false }
-}
-
-function Prender-Otp {
-  Paso 'Servidor OTP'
-  if (OtpVivo) { Ok 'ya estaba corriendo en localhost:8080'; return }
-  if (-not (Test-Path $OtpJar)) { Falla "no encuentro $OtpJar" }
-  if (-not (Test-Path (Join-Path $OtpDir 'graph.obj'))) {
-    Ok 'construyendo el grafo (una sola vez, ~3 min)...'
-    Push-Location $OtpDir
-    & java -Xmx6G -jar $OtpJar --build --save . | Out-Null
-    Pop-Location
-  }
-  Ok 'prendiendo (queda en una ventana aparte, minimizada)...'
-  Start-Process java -ArgumentList '-Xmx3G', '-jar', $OtpJar, '--load', '--serve', '.' `
-    -WorkingDirectory $OtpDir -WindowStyle Minimized | Out-Null
-  for ($i = 0; $i -lt 90; $i++) {
-    if (OtpVivo) { Ok 'listo en localhost:8080'; return }
-    Start-Sleep -Seconds 2
-  }
-  Falla 'OTP no respondio a tiempo (revisa la ventana de java)'
-}
 
 function Emulador-Listo {
   $d = & $Adb devices 2>$null | Select-String 'emulator-\d+\s+device'
@@ -137,10 +108,12 @@ function Compilar-Web {
 }
 
 function Compilar-Apk {
-  # La demo (viajes grabados) y la app real (GPS, planifica en el telefono,
-  # buses en vivo y busqueda de lugares por nuestro backend).
+  # La demo (viajes grabados), la app real (GPS, planifica en el telefono,
+  # buses en vivo y busqueda de lugares por nuestro backend) y la de prueba
+  # (modo simulado: mantener apretado el mapa te ubica ahi y el viaje corre
+  # solo, mas rapido).
   New-Item -ItemType Directory -Force (Join-Path $Raiz 'dist') | Out-Null
-  foreach ($a in @(@('demo', 'BondiUY-demo.apk'), @('real', 'BondiUY.apk'))) {
+  foreach ($a in @(@('demo', 'BondiUY-demo.apk'), @('real', 'BondiUY.apk'), @('simulado', 'BondiUY-dev.apk'))) {
     Paso "Compilando $($a[1]) (modo $($a[0]))"
     Push-Location $Raiz
     try {
@@ -155,8 +128,8 @@ function Compilar-Apk {
 if (-not (Test-Path $Flutter)) { Falla "no encuentro Flutter en $Flutter" }
 
 switch ($Comando) {
-  'simulado' { Prender-Otp; Prender-Emulador; Abrir-App 'simulado' }
-  'real' { Prender-Otp; Prender-Emulador; Abrir-App 'real' }
+  'simulado' { Prender-Emulador; Abrir-App 'simulado' }
+  'real' { Prender-Emulador; Abrir-App 'real' }
   'grabado' { Prender-Emulador; Abrir-App 'grabado' }
   'demo' { Prender-Emulador; Abrir-App 'demo' }
   'web' { Compilar-Web }
@@ -167,14 +140,7 @@ switch ($Comando) {
     try { & $Flutter test --no-pub } finally { Pop-Location }
     Ok "capturas en $(Join-Path $Raiz 'build\capturas')"
   }
-  'otp' { Prender-Otp }
   'emulador' { Prender-Emulador }
   'deps' { Dependencias }
-  'parar' {
-    Paso 'Apagando OTP'
-    Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
-      Where-Object { $_.CommandLine -like '*otp-shaded*' } |
-      ForEach-Object { Stop-Process -Id $_.ProcessId -Force; Ok "apagado (pid $($_.ProcessId))" }
-  }
-  'ayuda' { Get-Content $PSCommandPath -TotalCount 15 | Select-Object -Skip 1 }
+  'ayuda' { Get-Content $PSCommandPath -TotalCount 13 | Select-Object -Skip 1 }
 }

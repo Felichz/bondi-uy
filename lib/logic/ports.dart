@@ -1,6 +1,6 @@
 // Ports: what the logic layer needs from the outside world.
 //
-// Each port has a real implementation (OTP, Montevideo API, Mapbox
+// Each port has a real implementation (on-device planner, Montevideo API, Mapbox
 // geocoding, GPS) and a replay/synthetic one for tests and demo mode.
 
 import 'dart:async';

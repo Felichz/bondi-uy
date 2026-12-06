@@ -4,7 +4,7 @@
 // steps as integration_test/trips_video_test.dart.
 //
 //   flutter build web -t lib/main_video.dart
-//   open index.html?marco=0&viaje=3   (optionally &otp=<graphql url>&speed=15)
+//   open index.html?marco=0&viaje=3   (optionally &speed=15)
 //
 // It prints "VIDEO ready" / "VIDEO end" on the console so the recorder can cut.
 
@@ -34,8 +34,6 @@ void main() {
   final trip = videoTrips[(which - 1).clamp(0, videoTrips.length - 1)];
   final controller = videoController(
     trip,
-    otpUrl:
-        q['otp'] ?? 'http://localhost:8080/otp/routers/default/index/graphql',
     velocity: double.tryParse(q['speed'] ?? '') ?? 15,
   );
   runApp(

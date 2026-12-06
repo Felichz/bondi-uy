@@ -1,5 +1,5 @@
 // BondiUY's backend gateway (docs/backend.md). Deploy: `npm run deploy` here.
-// Secrets: `npx wrangler secret put MVD_CLIENT_ID` (and MVD_CLIENT_SECRET, GCP_SA_KEY).
+// Secrets: `npx wrangler secret put MVD_CLIENT_ID` (and MVD_CLIENT_SECRET).
 // Locally: `npm run dev`, with the secrets in .dev.vars (kept out of git).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
@@ -10,8 +10,6 @@
   "preview_urls": false,
   "routes": [{ "pattern": "api.bondiuy.medanolabs.com", "custom_domain": true }],
   "vars": {
-    // Cloud Run base URL of the OTP service, e.g. https://otp-xxxx.southamerica-east1.run.app
-    "OTP_URL": "",
     "PHOTON_URL": "https://photon.komoot.io/api/"
   },
   "durable_objects": {
@@ -21,7 +19,7 @@
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
   ],
-  // 6:00 to 23:55 in Montevideo (UTC-3): OTP stays awake while buses run.
-  "triggers": { "crons": ["*/5 9-23 * * *", "*/5 0-2 * * *"] },
+  // No crons: an empty list removes the ones OTP used.
+  "triggers": { "crons": [] },
   "observability": { "enabled": true }
 }

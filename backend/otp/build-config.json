@@ -1,9 +1,0 @@
-{
-  "osm": [{ "source": "montevideo.osm.pbf", "includeOsmSubwayEntrances": false }],
-  "transitFeeds": [{ "type": "gtfs", "source": "mvd.gtfs.zip", "feedId": "MVD" }],
-  "transitModelTimeZone": "America/Montevideo",
-  "dataImportReport": false,
-  "areaVisibility": false,
-  "embedRouterConfig": false,
-  "maxTransferDuration": "PT10M"
-}

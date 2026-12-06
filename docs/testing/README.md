@@ -48,9 +48,11 @@ recorded Montevideo data and a deterministic simulated world.
 
 ## On the emulator
 
-`simulated` mode to go through all the flows with real OTP and accelerated movement; `recorded` mode to do it
-without a server. See the README.
+`simulated` mode to go through all the flows with trips planned on the phone and accelerated movement; `recorded`
+mode to do it with the recorded plan. See the README.
 
-## Recording a new trip
+## Recorded trips
 
-`dart run tool/capture_trip.dart --help` (requires a local OTP; optionally the IM credentials to record real bus polls).
+The fixtures were recorded from a local OpenTripPlanner 2.7 when the app still used it (`tool/capture_trip.dart`,
+removed on 6/12/2026 with OTP; it is in the git history). The app reads them with `interpretPlanOtp`
+(`lib/logic/services/plan_format.dart`), and the on-device planner builds trips of the same shape.

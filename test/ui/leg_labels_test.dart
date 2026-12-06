@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:bondi_uy/contract/app_state.dart';
 import 'package:bondi_uy/logic/ports.dart';
-import 'package:bondi_uy/logic/services/otp.dart';
+import 'package:bondi_uy/logic/services/plan_format.dart';
 import 'package:bondi_uy/ui/map/scene_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

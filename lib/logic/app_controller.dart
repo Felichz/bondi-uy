@@ -1,6 +1,6 @@
 // Implementation of AppActions: the app's data "chef".
 //
-// Receives intents from the UI, queries the ports (OTP, Montevideo API,
+// Receives intents from the UI, queries the ports (planner, Montevideo API,
 // geocoding, GPS, GTFS catalog) and publishes a new AppState. It knows nothing
 // about widgets, maps, colors or texts.
 

@@ -2,8 +2,8 @@
 // what each one is the pick for (the quick choices of the options screen).
 //
 // Two levels: hand-made cases that pin each rule, and 150 real OTP plans for
-// random trips (test/fixtures/otp_plans_random.json, from
-// scripts/sim/record_plans.mjs) checked against the same rules.
+// random trips (test/fixtures/otp_plans_random.json, recorded from a local
+// OTP when the app used it) checked against the same rules.
 
 import 'dart:convert';
 import 'dart:io';
@@ -11,7 +11,7 @@ import 'dart:math' as math;
 
 import 'package:bondi_uy/contract/model.dart';
 import 'package:bondi_uy/logic/ports.dart';
-import 'package:bondi_uy/logic/services/otp.dart';
+import 'package:bondi_uy/logic/services/plan_format.dart';
 import 'package:bondi_uy/logic/trip/recommender.dart';
 import 'package:flutter_test/flutter_test.dart';
 

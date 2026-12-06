@@ -2,15 +2,13 @@
 
 La app habla con un solo servidor nuestro, `BACKEND_URL` (`https://api.bondiuy.medanolabs.com`), un Cloudflare Worker en el plan gratis (sin tarjeta). Está desplegado desde el 6/12/2026 y la Intendencia le responde desde Cloudflare: posiciones en vivo y llegadas por parada.
 
-Los viajes ya no pasan por acá: la app los planifica en el teléfono (`docs/planner.md`). OTP en Cloud Run queda como opción (pide tarjeta en Google Cloud) y la app solo lo usa con `--dart-define=PLANNER=otp`; sin `OTP_URL`, `/v1/plan` responde 503 y el cron no hace nada.
+Los viajes no pasan por acá: la app los planifica en el teléfono (`docs/planner.md`). Antes los planificaba OpenTripPlanner, pensado para Cloud Run (pedía tarjeta en Google Cloud); se borró el 6/12/2026 y está en la historia de git (`backend/otp`, `.github/workflows/otp.yml`, `/v1/plan` del gateway).
 
 ```
 App ──► api.bondiuy.medanolabs.com (Cloudflare Worker, backend/gateway)
           ├─ GET  /v1/arrivals?stop=   ─► Durable Object "imm" ─► API de la Intendencia (≤ 9 llamadas/min)
           ├─ GET  /v1/buses?lines=     ─┘
-          ├─ POST /v1/plan             ─► Cloud Run "otp" (backend/otp), se apaga cuando nadie lo usa
-          ├─ GET  /v1/places?q=        ─► Photon (caché de un día)
-          └─ GET  /v1/warm, cron       ─► despierta a OTP
+          └─ GET  /v1/places?q=        ─► Photon (caché de un día)
 ```
 
 ## Por qué así
@@ -40,79 +38,27 @@ La Intendencia a veces lista un mismo bus dos veces, con dos variantes de su lí
 
 Todavía no sabemos qué responde exactamente cuando se pasa el límite: no manda headers de rate limit. El gateway trata cualquier 429 o 5xx como "esperar".
 
-**OTP en Cloud Run** se apaga cuando nadie lo usa: es gratis mientras no haya consultas. Medido en Docker con 2 GB y 2 CPU:
-
-- **Grafo.** El grafo recortado al área metropolitana pesa 44 MB; el de todo Uruguay pesaba 77 MB. Se construye en 37 s.
-- **Arranque y memoria.** Arranca en 7 s y usa ~740 MB después de varios viajes.
-- **Consultas.** Cada viaje tarda 0,4–1,4 s y devuelve 30–75 KB.
-
-Con 100 usuarios (unos 300 viajes por día) gasta ~18.000 de los 360.000 GiB-s gratis por mes.
-
-Para que no tarde en la primera búsqueda:
-
-- la app pide `/v1/warm` al abrirse y al volver de segundo plano;
-- un cron del Worker lo despierta cada 5 minutos de 6:00 a 24:00.
-
-Solo el gateway puede llamarlo: Cloud Run exige un token de Google y el Worker lo firma con la clave de `otp-invoker`.
-
 ## Armado (una vez)
 
-Hecho el 6/12/2026: el gateway (paso 4, sin `GCP_SA_KEY` ni `OTP_URL`) y la app (paso 5, `bondi apk` ya compila `BondiUY.apk` con `BACKEND_URL`). Falta el paso 1: el secreto cargado en el Worker es el viejo; al regenerarlo, volver a correr los dos `wrangler secret put`. Los pasos 2 y 3 (Google Cloud) solo hacen falta para volver a tener OTP.
+Hecho el 6/12/2026: el gateway (paso 2) y la app (paso 3, `bondi apk` compila las APK con `BACKEND_URL`). Falta el paso 1: el secreto cargado en el Worker es el viejo; al regenerarlo, volver a correr los dos `wrangler secret put`.
 
 1. **Regenerar el secreto de la Intendencia.** El viejo quedó en commits públicos de `main`. Se hace en https://api.montevideo.gub.uy, en Aplicaciones → Regenerar. Copiarlo a `config/dev.json` (local, fuera de git).
-2. **Google Cloud.** Instalar `gcloud`, entrar con `gcloud auth login` y dar de alta la tarjeta en un billing account. Después:
-   ```
-   PROJECT=bondiuy-otp BILLING=XXXXXX-XXXXXX-XXXXXX bash backend/otp/setup-gcp.sh
-   ```
-   Crea el proyecto, el registro de imágenes, dos cuentas de servicio con sus claves en `backend/otp/keys/` y una alerta de presupuesto de US$1.
-3. **GitHub** (`Felichz/bondi-uy` → Settings → Secrets and variables → Actions):
-   - variable `GCP_PROJECT`;
-   - secrets `GCP_SA_KEY` (`keys/deployer.json`), `MVD_CLIENT_ID` y `MVD_CLIENT_SECRET`.
-
-   Después, correr el workflow **otp** a mano (Actions → otp → Run). Al terminar, `gcloud run services describe otp --region southamerica-east1 --format 'value(status.url)'` da la URL.
-4. **Gateway**, desde `backend/gateway`, en la cuenta studio de Cloudflare:
+2. **Gateway**, desde `backend/gateway`, en la cuenta studio de Cloudflare:
    ```
    npx wrangler secret put MVD_CLIENT_ID
    npx wrangler secret put MVD_CLIENT_SECRET
-   npx wrangler secret put GCP_SA_KEY < ../otp/keys/invoker.json
    ```
-   Poner la URL de Cloud Run en `OTP_URL` (`wrangler.jsonc`) y correr `npm run deploy`. Borrar `backend/otp/keys/`.
-5. **App:** `--dart-define=BACKEND_URL=https://api.bondiuy.medanolabs.com`. Ya no lleva credenciales de la Intendencia ni token de Mapbox.
-
-Mientras tanto el workflow `otp` no hace nada: corre solo si existe `GCP_PROJECT`.
-
-## Todos los días
-
-El workflow `otp` corre a las 7:00 y lee `version.txt`:
-
-- si el GTFS es el mismo, no hace nada;
-- si cambió, recorta el OSM, construye el grafo, arma la imagen, la despliega en Cloud Run y borra las imágenes viejas (quedan 2).
+   Y después `npm run deploy`.
+3. **App:** `--dart-define=BACKEND_URL=https://api.bondiuy.medanolabs.com`. Ya no lleva credenciales de la Intendencia ni token de Mapbox.
 
 ## En local
 
-- **OTP:** `bash backend/otp/build-graph.sh` (o en Docker, como en `scripts/`), y después `docker build -t bondi-otp backend/otp` y `docker run -p 8091:8080 bondi-otp`.
-- **Gateway:** en `backend/gateway`, crear `.dev.vars` con `MVD_CLIENT_ID`, `MVD_CLIENT_SECRET` y `OTP_URL=http://localhost:8091`, y correr `npm run dev` (puerto 8787).
+- **Gateway:** en `backend/gateway`, crear `.dev.vars` con `MVD_CLIENT_ID` y `MVD_CLIENT_SECRET`, y correr `npm run dev` (puerto 8787).
 - **App en el emulador:** `--dart-define=BACKEND_URL=http://10.0.2.2:8787`.
 - **Tests:**
-  - `npm test` en `backend/gateway`: presupuesto de llamadas, llegadas y validación;
-  - `flutter test test/logic/backend_test.dart`: la app contra el backend, incluido que la consulta de OTP sea la misma en los dos lados.
+  - `npm test` en `backend/gateway`: presupuesto de llamadas, llegadas y líneas;
+  - `flutter test test/logic/backend_test.dart`: la app contra el backend.
 - **Estado del Durable Object:** `GET /v1/stats` muestra las llamadas del último minuto, la edad de la flota y las líneas activas.
-
-## Cuánta memoria necesita OTP
-
-Medido el 4/12/2026 en la PC (Java 21, el mismo grafo y 15 viajes reales por prueba). "Mínimo" es el heap más chico con el que los 15 viajes salen bien.
-
-| Configuración | Grafo | Heap mínimo | Memoria del proceso | Más lento |
-|---|---|---|---|---|
-| Recorte del OSM, opciones por defecto | 44 MB | 384 MB | 554 MB | 2,9 s |
-| + `maxTransferDuration` de 10 min y sin áreas ni entradas de subte (`build-config.json`) | **24,8 MB** | ~320 MB | ~445 MB (con el JVM afinado) | 7 s |
-| + GTFS solo del servicio de semana (17.016 de 37.500 viajes) | 20,4 MB | 256 MB | 384 MB | 5,6 s |
-
-- **Las dos primeras filas dan los mismos resultados.** Mismas cantidades de itinerarios, mismos tiempos, misma caminata y mismas líneas en 5 consultas distintas. Por eso `build-config.json` ya las trae.
-- **JVM afinado** (el de la segunda y la tercera fila): `-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=24m -XX:MaxMetaspaceSize=72m -Xss256k -XX:CICompilerCount=1 -XX:-UsePerfData -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20`. Ahorra memoria pero es más lento (solo el compilador C1), así que el `Dockerfile` de Cloud Run **no** lo usa: con 2 GiB sobra y rinde mejor.
-- **El grafo de un solo día** no se logra con `transitServiceStart` y `transitServiceEnd`: OTP guarda todos los viajes igual. Hay que filtrar el GTFS (`trips.txt` y `stop_times.txt`). Solo tiene sentido si OTP corre en el teléfono, con un paquete por tipo de día.
-- **Debajo de unos 250 MB de heap** empieza a fallar: 192 MB carga el grafo pero falla 3 de cada 15 viajes, y con 128 MB no arranca.
-- **Qué pesa:** las calles son poco (70.791 nodos). El resto es el GTFS de 2,2 millones de paradas-horario y lo que OTP arma al arrancar (índices, servidor HTTP, JVM).
 
 ## Límites y cuándo crecer
 
@@ -120,7 +66,6 @@ Medido el 4/12/2026 en la PC (Java 21, el mismo grafo y 15 viajes reales por pru
 |---|---|---|---|
 | Workers | 100.000 pedidos por día | ~27.000 | ~1.000 usuarios: Workers Paid, US$5/mes |
 | Durable Object | 100.000 pedidos por día | uno por pedido que no sale de la caché | ídem |
-| Cloud Run | 2 M de pedidos y 360.000 GiB-s por mes | ~9.000 viajes, ~18.000 GiB-s | ~10.000 usuarios, o si se quiere OTP siempre prendido |
 | Intendencia | 10 llamadas por minuto | ≤ 9 | Nunca crece con los usuarios; para más, escribir a pci@imm.gub.uy |
 
 ## Pendiente

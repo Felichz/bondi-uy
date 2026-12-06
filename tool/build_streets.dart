@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:bondi_uy/logic/transit/streets.dart';
 
 /// Builds the walking street graph from an OSM extract (.osm.pbf), already
-/// cropped to the area (backend/otp/build-graph.sh does the crop).
+/// cropped to the area (docs/planner.md, "Armar los archivos").
 ///
 ///   dart run tool/build_streets.dart --osm montevideo.osm.pbf --out build/streets.bin
 ///

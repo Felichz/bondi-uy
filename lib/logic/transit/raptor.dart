@@ -28,7 +28,7 @@ class RouterConfig {
   final int maxAccessStops;
 
   /// Longest walk between two stops, in seconds (OTP builds them up to its
-  /// graph's maxTransferDuration, 10 min in backend/otp/build-config.json).
+  /// graph's maxTransferDuration, 10 min in the config we used).
   final double maxTransfer;
 
   /// Longest walk with no bus at all, in seconds (OTP's

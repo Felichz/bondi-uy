@@ -1,11 +1,11 @@
 # Planificador en el teléfono
 
-Un planificador de viajes que corre en la app, sin OTP ni servidor, y que da los mismos resultados que OTP 2.7 (el que usa `backend/otp`). Usa dos archivos que se generan desde los datos abiertos:
+Un planificador de viajes que corre en la app, sin OTP ni servidor, y que da los mismos resultados que OTP 2.7 (el que usaba la app antes; se borró el 6/12/2026). Usa dos archivos que se generan desde los datos abiertos:
 
 | Archivo | Qué tiene | Tamaño (gzip) |
 |---|---|---|
 | Horarios de un tipo de día (`weekday.bin.gz`, `saturday.bin.gz`, `sunday.bin.gz`) | paradas, líneas y todos los viajes de ese día, del GTFS de la Intendencia; cada patrón guarda su forma (`shape_id`) y su cartel (`trip_headsign`) | 184 / 152 / 135 KB |
-| Calles (`streets.bin.gz`) | las calles por las que se puede caminar, del recorte de OSM de `backend/otp` | 348 KB |
+| Calles (`streets.bin.gz`) | las calles por las que se puede caminar, de un recorte de OSM del área metropolitana | 348 KB |
 
 Los archivos que usa la app están en `assets/planner/` (los horarios de `build/timetable/*.bin.gz` y las calles de `build/streets.bin.gz`, copiados).
 
@@ -20,14 +20,15 @@ El código está en `lib/logic/transit/`:
 
 ```
 dart run tool/build_timetable.dart --gtfs <GTFS descomprimido> --out build/timetable
-dart run tool/build_streets.dart --osm backend/otp/work/montevideo.osm.pbf --out build/streets.bin
+osmium extract -b -56.46,-34.98,-55.93,-34.66 -s smart -o montevideo.osm.pbf uruguay-latest.osm.pbf
+dart run tool/build_streets.dart --osm montevideo.osm.pbf --out build/streets.bin
 ```
 
-Los dos tardan segundos. `build_streets.dart` lee el `.osm.pbf` con un lector propio (no hace falta osmium); necesita el recorte que hace `backend/otp/build-graph.sh`.
+El GTFS sale de la API de la Intendencia (`/api/transportepublico/buses/gtfs/static/latest/google_transit.zip`) y el OSM de Uruguay de Geofabrik (`south-america/uruguay-latest.osm.pbf`). El recorte deja las paradas de la STM con ~5 km de margen, para que las caminatas de los bordes tengan calles. Los dos tardan segundos; `build_streets.dart` lee el `.osm.pbf` con un lector propio (osmium solo hace falta para el recorte).
 
 ## Qué tan parecido es a OTP
 
-`tool/compare_otp.dart` hace las mismas consultas a los dos y compara la hora de llegada más temprana. Medido el 4/12/2026 contra OTP 2.7.0 con el grafo de `backend/otp`, con 2000 consultas al azar: origen y destino a menos de 300 m de una parada, entre 1 y 14 km de distancia, un lunes entre las 6:00 y las 22:00.
+`tool/compare_otp.dart` hacía las mismas consultas a los dos y comparaba la hora de llegada más temprana (se borró con OTP el 6/12/2026; está en la historia de git). Medido el 4/12/2026 contra OTP 2.7.0 con el grafo del área metropolitana, con 2000 consultas al azar: origen y destino a menos de 300 m de una parada, entre 1 y 14 km de distancia, un lunes entre las 6:00 y las 22:00.
 
 OTP saca algunos itinerarios antes de responder: los que caminan mucho o cuestan bastante más que otros, aunque lleguen antes. En 268 de las 2000 consultas (13 %) el que sacó era el que llegaba primero. Por eso la comparación se hace con `--otp-debug` (`debugItineraryFilter: true`): OTP marca esos itinerarios en lugar de borrarlos, y se compara contra todo lo que encontró.
 
@@ -81,7 +82,7 @@ En `PlannerLocal` se descartan las opciones que otra supera en las tres cosas qu
 
 ## En la app
 
-`PlannerLocal` (`lib/logic/services/local_planner.dart`) es el planificador del modo real. Es el predeterminado; `--dart-define=PLANNER=otp` vuelve a OTP (con `BACKEND_URL`, por el backend, como antes). Con eso:
+`PlannerLocal` (`lib/logic/services/local_planner.dart`) es el planificador de la app (modos real y simulado). Con eso:
 
 - **Día.** Lunes a viernes, `weekday`; sábado, `saturday`; domingo, `sunday`. Los feriados de fecha fija (1/1, 1/5, 18/7, 25/8, 25/12) usan el horario de domingo. Carnaval, la Semana de Turismo y los feriados que se mueven no están (habría que agregarlos a mano).
 - **Después de medianoche.** Entre las 00:00 y las 03:00 también se busca en el día anterior, desde la hora + 24 h: el último bus del domingo puede salir a las 00:50 del lunes. Las opciones de los dos días se mezclan y se descartan las que otra supera.
@@ -99,6 +100,9 @@ En `PlannerLocal` se descartan las opciones que otra supera en las tres cosas qu
 Al principio, si a una parada se llegaba en bus en una vuelta, una caminata más rápida desde otra parada no podía mejorarla en esa misma vuelta. Pasaba seguido: el bus te deja en una parada, caminás 60 m a otra por la que el mismo bus pasa más tarde, y desde ahí sale el bus siguiente. Con eso perdíamos viajes de 3 buses (11 % llegaban más de 5 min tarde). Ahora cada vuelta guarda aparte la llegada en bus, de donde salen las caminatas, y la mejor llegada. El test "a walk between stops beats a slower bus to the same stop" lo cubre.
 
 ## Repetir la medición
+
+Hace falta un OTP 2.7 local y `tool/compare_otp.dart` de la historia de git. Sus opciones:
+
 
 - `--otp-debug`: pide a OTP todos los itinerarios, también los que filtra.
 - `--csv salida.csv`: guarda las consultas y las respuestas de OTP.
@@ -121,7 +125,7 @@ Al principio, si a una parada se llegaba en bus en una vuelta, una caminata más
 
 En el teléfono las 2000 consultas dan la misma hora de llegada que en la PC. Abrir y armar tarda ~0,7 s, en segundo plano; una búsqueda con alternativas, ~40 ms.
 
-Para repetirlo: servir una carpeta con `weekday.bin.gz`, `streets.bin.gz` y un `queries.csv` (el `--csv` de `compare_otp.dart`) con `python -m http.server 8765`, y correr `flutter run --profile -t lib/main_bench.dart`. El emulador llega a la PC en `10.0.2.2`; un teléfono por USB, con `adb reverse tcp:8765 tcp:8765` y `--dart-define=BENCH_URL=http://127.0.0.1:8765`. Los resultados salen en pantalla y en el log.
+Para repetirlo: servir una carpeta con `weekday.bin.gz`, `streets.bin.gz` y un `queries.csv` (el `--csv` de `compare_otp.dart`, de la historia de git) con `python -m http.server 8765`, y correr `flutter run --profile -t lib/main_bench.dart`. El emulador llega a la PC en `10.0.2.2`; un teléfono por USB, con `adb reverse tcp:8765 tcp:8765` y `--dart-define=BENCH_URL=http://127.0.0.1:8765`. Los resultados salen en pantalla y en el log.
 
 ## Falta
 

@@ -1,9 +1,9 @@
-// Demo mode: real trips planned by OTP and recorded, from a house
+// Demo mode: real trips planned by OpenTripPlanner and recorded, from a house
 // in Malvín to five destinations in Montevideo. It works without any server of
 // its own (only the map tiles come from the internet), so anyone can try the app on the web or on a phone.
 //
-// The plans were recorded with `tool/capture_trip.dart` against the local OTP
-// (Intendencia GTFS + OSM Uruguay) and stored reduced to the raw plan in
+// The plans were recorded from OTP 2.7 (Intendencia GTFS + OSM Uruguay), when
+// the app still used it, and stored reduced to the raw plan in
 // `assets/demo/<id>.json`. Schedules are run at the moment the trip is requested.
 
 import 'dart:convert';

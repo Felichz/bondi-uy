@@ -1,6 +1,6 @@
 // Five trips driven on a real device, to be screen-recorded (see
-// scripts/record_trip_videos.ps1). Real OTP (the local server, seen from the
-// emulator at 10.0.2.2), the simulated world for the user and the buses, a
+// scripts/record_trip_videos.sh). Planned on the device as in the app, the
+// simulated world for the user and the buses, a
 // Monday at 8:15, time sped up.
 //
 //   flutter test integration_test/trips_video_test.dart -d emulator-5554 --dart-define=VIDEO_TRIP=1
@@ -59,11 +59,7 @@ void main() {
       await idle(const Duration(milliseconds: 500));
     }
 
-    final controller = videoController(
-      trip,
-      otpUrl: 'http://10.0.2.2:8080/otp/routers/default/index/graphql',
-      velocity: velocity,
-    );
+    final controller = videoController(trip, velocity: velocity);
     final container = ProviderContainer(
       overrides: [
         appStateProvider.overrideWith((ref) => ref.watch(_controller)),

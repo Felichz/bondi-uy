@@ -139,34 +139,3 @@ export function parseLines(raw, max = 40) {
   }
   return [...out];
 }
-
-/** Montevideo and its surroundings: a point outside cannot be planned. */
-export const AREA = { west: -56.6, south: -35.0, east: -55.8, north: -34.6 };
-
-export function inArea(lat, lng) {
-  return (
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= AREA.south &&
-    lat <= AREA.north &&
-    lng >= AREA.west &&
-    lng <= AREA.east
-  );
-}
-
-/**
- * Checks a trip-plan request from the app and returns OTP's variables, or an
- * error message. The query itself is fixed in the gateway: phones only send
- * where from, where to and when.
- */
-export function planVariables(body) {
-  const v = body?.variables ?? body;
-  if (!v || typeof v !== 'object') return { error: 'body' };
-  const { fromLat, fromLon, toLat, toLon, date, time } = v;
-  if (!inArea(fromLat, fromLon)) return { error: 'from' };
-  if (!inArea(toLat, toLon)) return { error: 'to' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return { error: 'date' };
-  if (!/^\d{2}:\d{2}(:\d{2})?$/.test(time ?? '')) return { error: 'time' };
-  const n = Math.min(8, Math.max(1, Number.isInteger(v.n) ? v.n : 8));
-  return { variables: { fromLat, fromLon, toLat, toLon, date, time, n } };
-}

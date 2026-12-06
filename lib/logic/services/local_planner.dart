@@ -19,7 +19,7 @@ import '../transit/gunzip.dart';
 import '../transit/raptor.dart' as tr;
 import '../transit/streets.dart';
 import '../transit/timetable.dart';
-import 'otp.dart' show normalizedStopName, timeMontevideo;
+import 'plan_format.dart' show normalizedStopName, timeMontevideo;
 
 /// Where the packs are in the bundle.
 const plannerAssetDir = 'assets/planner';
