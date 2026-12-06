@@ -100,6 +100,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
     final b = ref.watch(appStateProvider.select((s) => s.search));
+    final demo = ref.watch(appStateProvider.select((s) => s.demo));
     final actions = ref.read(appActionsProvider);
     final queryOfEast = b.fieldQueried == _field;
     final other = b.point(
@@ -250,12 +251,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       if (queryOfEast &&
                           b.statusSuggestions == SuggestionsStatus.ready &&
                           b.suggestions.isEmpty)
-                        _Message(tx.placeNotFound, said: true),
+                        _Message(
+                          demo == null
+                              ? tx.placeNotFound
+                              : tx.demoPlaceNotFound,
+                          said: true,
+                        ),
                       if (queryOfEast &&
                           b.statusSuggestions == SuggestionsStatus.error)
                         _Message(tx.errorSearchPlaces, said: true),
                       if (!queryOfEast || b.query.trim().length < 2)
-                        _Message(tx.helpSearch, soft: true),
+                        _Message(
+                          demo == null ? tx.helpSearch : tx.demoHelpSearch,
+                          soft: true,
+                        ),
+                      // The demo only knows its recorded destinations: offer
+                      // them instead of leaving the person guessing.
+                      if (demo != null &&
+                          _field == SearchField.destination &&
+                          (!queryOfEast ||
+                              b.query.trim().length < 2 ||
+                              (b.statusSuggestions ==
+                                      SuggestionsStatus.ready &&
+                                  b.suggestions.isEmpty)))
+                        for (final l in demo.destinations)
+                          _SuggestionRow(
+                            keyId: 'search-demo-${l.id}',
+                            icon: Icons.place_outlined,
+                            title: l.name,
+                            detail: l.detail,
+                            onTap: () => _onChoose(_field, place: l),
+                          ),
                     ],
                   ),
                 ),

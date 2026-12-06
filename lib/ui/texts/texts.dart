@@ -74,6 +74,8 @@ abstract class Texts {
   String placesFound(int n);
   String get errorSearchPlaces;
   String get helpSearch;
+  String get demoHelpSearch;
+  String get demoPlaceNotFound;
 
   // --- options -------------------------------------------------------------
   String get errorPlanTitle;
@@ -402,6 +404,12 @@ class SpanishTexts extends Texts {
   @override
   String get helpSearch =>
       'Escribí una dirección, una esquina o un lugar.\nPor ejemplo: "18 de Julio y Ejido".';
+  @override
+  String get demoHelpSearch =>
+      'La demo tiene viajes grabados desde Malvín a estos lugares:';
+  @override
+  String get demoPlaceNotFound =>
+      'La demo no busca direcciones: solo tiene viajes grabados desde Malvín a estos lugares.';
 
   @override
   String get errorPlanTitle => 'No pudimos calcular el viaje';
@@ -1012,6 +1020,12 @@ class EnglishTexts extends Texts {
   @override
   String get helpSearch =>
       'Type an address, a corner or a place.\nFor example: "18 de Julio y Ejido".';
+  @override
+  String get demoHelpSearch =>
+      'The demo has trips recorded from Malvín to these places:';
+  @override
+  String get demoPlaceNotFound =>
+      'The demo doesn’t search addresses: it only has trips recorded from Malvín to these places.';
 
   @override
   String get errorPlanTitle => 'We couldn’t plan the trip';

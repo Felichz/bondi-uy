@@ -187,4 +187,35 @@ void main() {
     await a.capture('on_bus');
     await a.close();
   });
+
+  testWidgets('an address the demo has no trip to: it offers the ones it has', (
+    tester,
+  ) async {
+    // A visitor types a real address (it happened: "Carlos quijano 1218").
+    // The demo only has its recorded trips, so it must not say the place
+    // does not exist in Montevideo: it says what it can do and offers them.
+    final a = await Harness.mount(tester, prefix: 'demo_search', demo: true);
+    await a.wait(const Duration(seconds: 2));
+    await a.tap('search-destination');
+    expect(
+      find.text('La demo tiene viajes grabados desde Malvín a estos lugares:'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('field-destination')),
+      'Carlos quijano 1218',
+    );
+    await a.wait(const Duration(milliseconds: 600));
+    expect(find.textContaining('No encontramos ese lugar'), findsNothing);
+    expect(find.textContaining('La demo no busca direcciones'), findsOneWidget);
+    await a.capture('not_found');
+    await a.tap('search-demo-tres-cruces');
+    await a.until(
+      () =>
+          a.phase is OptionsPhase &&
+          (a.phase as OptionsPhase).status == OptionsStatus.ready,
+      reason: 'options for the offered destination',
+    );
+    await a.close();
+  });
 }
