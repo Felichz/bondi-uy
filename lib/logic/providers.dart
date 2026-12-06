@@ -116,7 +116,7 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
       final world = SimulatedWorld(
         catalog: catalog,
         positionInitial: _originSimulated,
-        p: const SimulationParams(velocity: 6),
+        p: const SimulationParams(velocity: _velocitySimulated),
       );
       final base =
           mode == AppMode.recorded
@@ -125,7 +125,7 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
               ? PlannerOtp()
               : PlannerLocal(catalog: catalog);
       final plan = SimulatedPlanner(base, world);
-      return AppController(
+      final c = AppController(
         planner: plan,
         arrivals: SimulatedArrivals(world),
         places:
@@ -136,9 +136,13 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
         location: SimulatedLocation(world),
         clock: world.now,
         config: LogicConfig(
-          pollBus: Duration(milliseconds: (10000 / world.p.velocity).round()),
+          pollBus: Duration(milliseconds: (10000 / _velocitySimulated).round()),
         ),
         onStartTrip: (o) => world.traverse(o, plan.shapesOf(o.id)),
+        // A step confirmed by hand ("Ya estoy en la parada", "Ya subí"): the
+        // simulated person does it too, as in the demo; before, the app went
+        // on and the person stayed behind.
+        onConfirmStep: world.confirmStep,
         onFinishTrip: world.stop,
         // Long press on the map: "I am here" (development). The recorded
         // plan only leaves from its own origin.
@@ -150,8 +154,24 @@ final appControllerProvider = StateNotifierProvider<AppController, AppState>((
                 }
                 : null,
       );
+      // Only the trip runs fast. Looking at the options, time passes as it
+      // does in the street: the first bus is set to arrive a minute and a
+      // half after you can reach its stop, and at 6x that was 15 seconds of
+      // looking (the bus left without you, seen on a phone).
+      c.addListener((s) {
+        final f = s.phase;
+        final v =
+            f is TripPhase && f.status == TripStatus.inProgress
+                ? _velocitySimulated
+                : 1.0;
+        if (v != world.velocity) world.velocity = v;
+      }, fireImmediately: false);
+      return c;
   }
 });
+
+/// How fast a trip runs in `simulado`.
+const _velocitySimulated = 6.0;
 
 /// Connects the contract with this logic layer (use at the composition root:
 /// `ProviderScope(overrides: overridesLogica)`).

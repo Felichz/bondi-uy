@@ -13,6 +13,7 @@ import 'package:bondi_uy/ui/ui_status.dart';
 import 'package:bondi_uy/ui/formats.dart';
 import 'package:bondi_uy/ui/theme/app_theme.dart';
 import 'package:bondi_uy/ui/theme/look.dart';
+import 'package:bondi_uy/ui/trip/trip_panel.dart';
 import 'package:bondi_uy/ui/map/scene_painter.dart';
 import 'package:bondi_uy/ui/map/projection.dart';
 import 'package:flutter/material.dart';
@@ -68,17 +69,17 @@ void main() {
       expect(eta, startsWith('Pasa '), reason: 'the bus time');
       // The verdict follows the two times: amber exactly when the bus is
       // there first or it is tight, never just a color.
-      // In the minutes shown: "3 min" against "Pasa en 5 min" is 2 to spare.
-      final spare = expected.minutes - (secondsWalking(left) / 60).round();
+      // (When each one is said: race_test.)
+      final (result, spare) = raceOf(expected, secondsWalking(left));
       // The inks as painted: made legible on the sheet (contrast_test).
       final c = BondiColors.forSkin(Skin.rambla, Brightness.light);
-      if (spare >= 2) {
+      if (result == RaceResult.spare) {
         expect(verdict.data, startsWith('Llegás con ${minutes(spare)}'));
         expect(verdict.style!.color, expected.live ? c.live : c.text);
       } else {
         expect(
           verdict.data,
-          anyOf(startsWith('Apurate'), startsWith('Llegás justo')),
+          startsWith(result == RaceResult.late ? 'Apurate' : 'Llegás justo'),
         );
         expect(verdict.style!.color, c.alert);
       }

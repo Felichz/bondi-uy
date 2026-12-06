@@ -794,6 +794,33 @@ class _After extends StatelessWidget {
   }
 }
 
+/// Whether you make it to the stop before the bus.
+enum RaceResult { spare, tight, late }
+
+/// A bus slowly coming up to its stop (15 km/h): a live bus this close gets
+/// there at least this fast.
+const _busSlowMps = 4.0;
+
+/// The race to the stop. Time to spare is said in the minutes the card
+/// shows ("3 min" against "Pasa en 5 min" is 2 to spare). Late is said only
+/// when the bus surely gets there first: "Pasa en 1 min" is anything up to
+/// 60 s, and a live bus 60 m away is there in 15 s at most, so 50 m of
+/// walking (36 s) does not make it, though both read "1 min". (Seen in
+/// simulated mode: "Llegás justo: apurá el paso", and the bus left.)
+(RaceResult, int) raceOf(BusInPath bus, int secondsUntilStop) {
+  final spare = bus.minutes - (secondsUntilStop / 60).round();
+  final meters = bus.metersUntilStop;
+  // The latest the bus can be there. Its distance only says more in the
+  // last minute: farther away, stops and traffic decide (a bus 600 m away
+  // "in 5 min" is in traffic).
+  final busLatest =
+      bus.live && meters != null && bus.minutes <= 1
+          ? math.min(60.0, meters / _busSlowMps)
+          : bus.minutes * 60.0;
+  if (busLatest < secondsUntilStop) return (RaceResult.late, spare);
+  return (spare >= 2 ? RaceResult.spare : RaceResult.tight, spare);
+}
+
 /// Do you make it? Said first, large: with time to spare (green when the
 /// time is live), just (amber: pick up the pace), or not (amber: the bus gets
 /// there first).
@@ -805,19 +832,24 @@ class _Verdict extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
-    // In the same minutes the card shows under the track ("3 min" against
-    // "Pasa en 5 min"), so the spare time adds up: 2 min, not 1.
-    final spare = bus.minutes - (secondsUntilStop / 60).round();
-    final (icon, text, color) =
-        spare >= 2
-            ? (
-              Icons.check_circle_rounded,
-              tx.verdictSpare(minutes(spare)),
-              bus.live ? c.live : c.text,
-            )
-            : spare >= 0
-            ? (Icons.directions_run_rounded, tx.verdictTight, c.alert)
-            : (Icons.directions_run_rounded, tx.verdictLate(bus.line), c.alert);
+    final (result, spare) = raceOf(bus, secondsUntilStop);
+    final (icon, text, color) = switch (result) {
+      RaceResult.spare => (
+        Icons.check_circle_rounded,
+        tx.verdictSpare(minutes(spare)),
+        bus.live ? c.live : c.text,
+      ),
+      RaceResult.tight => (
+        Icons.directions_run_rounded,
+        tx.verdictTight,
+        c.alert,
+      ),
+      RaceResult.late => (
+        Icons.directions_run_rounded,
+        tx.verdictLate(bus.line),
+        c.alert,
+      ),
+    };
     // Whether you make it can change on the way: said when it does.
     return Semantics(
       liveRegion: true,

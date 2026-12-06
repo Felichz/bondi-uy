@@ -437,10 +437,7 @@ class _Choices extends StatelessWidget {
                 child: _Choice(
                   edge: edge,
                   height: tall ? 74 : 58,
-                  detail: _detail(edge, options[i], [
-                    for (final (_, j) in picks)
-                      if (j != i) options[j],
-                  ]),
+                  detail: _detail(edge, options[i], options),
                   label: switch (edge) {
                     OptionEdge.arrivesFirst => tx.edgeArrivesFirst,
                     OptionEdge.fewerTransfers =>
@@ -461,9 +458,20 @@ class _Choices extends StatelessWidget {
   }
 }
 
-/// What a choice gains against the other choices, in numbers: "08:42 · 6
-/// min menos", "4 cuadras menos", "un cambio menos".
-String _detail(OptionEdge edge, TripOption o, List<TripOption> others) {
+/// What a choice gains, in numbers: "08:42 · 6 min menos", "4 cuadras
+/// menos", "un cambio menos". Against the recommended one, as the cards say
+/// it ("hay una que llega 5 min antes" and "5 min menos", never two
+/// figures for one difference); the recommended one, against the best of
+/// the others.
+String _detail(OptionEdge edge, TripOption o, List<TripOption> options) {
+  final rec = options.where((x) => x.recommended).firstOrNull;
+  final others = [
+    if (rec != null && rec.id != o.id)
+      rec
+    else
+      for (final x in options)
+        if (x.id != o.id) x,
+  ];
   switch (edge) {
     case OptionEdge.arrivesFirst:
       final next = others
