@@ -804,7 +804,7 @@ class _StoryLines {
   static const costStyle = TextStyle(
     fontSize: 15,
     height: 1.3,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
   );
   static const _costLine = 20.0;
 
@@ -907,7 +907,7 @@ class _CardOption extends StatelessWidget {
                     key: ValueKey('option-${option.id}-cost'),
                     maxLines: lines.most,
                     overflow: TextOverflow.ellipsis,
-                    style: _StoryLines.costStyle.copyWith(color: c.textSoft),
+                    style: _StoryLines.costStyle.copyWith(color: c.cost),
                   ),
               ],
             ),

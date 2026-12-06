@@ -56,6 +56,11 @@ class BondiColors extends ThemeExtension<BondiColors> {
   final Color alertTint;
   final Color danger;
 
+  /// What an option costs ("pero llegás 6 min más tarde"): it must not hide
+  /// in grey, and it is not a warning either, so neither amber nor the
+  /// line's red. Each style has its own; the skies take Rambla's.
+  final Color cost;
+
   final MapStyle map;
 
   const BondiColors({
@@ -83,6 +88,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
     required this.alert,
     required this.alertTint,
     required this.danger,
+    required this.cost,
     required this.map,
   });
 
@@ -111,6 +117,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
     alert: Color(0xFFA55A00),
     alertTint: Color(0xFFFFF1DC),
     danger: Color(0xFFC62828),
+    cost: Color(0xFFA62D5C),
     map: MapStyle.light,
   );
 
@@ -139,6 +146,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
     alert: Color(0xFFF2A93B),
     alertTint: Color(0xFF3B3022),
     danger: Color(0xFFFF6B6B),
+    cost: Color(0xFFF28DB2),
     map: MapStyle.dark,
   );
 
@@ -171,6 +179,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
     alert: Color(0xFF9A5A12),
     alertTint: Color(0xFFF4E1BC),
     danger: Color(0xFFB3261E),
+    cost: Color(0xFF8A2C4C),
     map: MapStyle.boletoLight,
   );
 
@@ -200,6 +209,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
     alert: Color(0xFFE6A84A),
     alertTint: Color(0xFF3A3222),
     danger: Color(0xFFFF7A6B),
+    cost: Color(0xFFE59AB0),
     map: MapStyle.boletoDark,
   );
 
@@ -261,6 +271,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
       alert: ink(alert),
       alertTint: alertTint,
       danger: ink(danger),
+      cost: ink(cost),
       map: map,
     );
   }
@@ -312,6 +323,7 @@ class BondiColors extends ThemeExtension<BondiColors> {
       alert: k.alert ?? base.alert,
       alertTint: k.alert == null ? base.alertTint : mix(paper, k.alert!, 0.18),
       danger: base.danger,
+      cost: base.cost,
       map: base.map.under(k),
     );
   }
