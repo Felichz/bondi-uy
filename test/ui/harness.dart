@@ -366,17 +366,22 @@ class Harness {
   );
 
   /// Saves a PNG screenshot of the screen to build/capturas/.
-  Future<void> capture(String name) async {
+  ///
+  /// [path] and [pixelRatio] are for the film frames (film/capture_test.dart).
+  Future<void> capture(String name, {String? path, double? pixelRatio}) async {
     await tester.pump();
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(_root),
     );
     await tester.runAsync(() async {
       // A phone, sharper; the desktop presentation, at real size.
-      final img = await boundary.toImage(pixelRatio: frame ? 1.0 : 1.5);
+      final img = await boundary.toImage(
+        pixelRatio: pixelRatio ?? (frame ? 1.0 : 1.5),
+      );
       final png = await img.toByteData(format: ui.ImageByteFormat.png);
       final f = File(
-        'build/capturas/${prefix}_${(++_capture).toString().padLeft(2, '0')}_$name.png',
+        path ??
+            'build/capturas/${prefix}_${(++_capture).toString().padLeft(2, '0')}_$name.png',
       );
       await f.parent.create(recursive: true);
       await f.writeAsBytes(png!.buffer.asUint8List());

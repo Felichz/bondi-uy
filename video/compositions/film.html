@@ -1,0 +1,306 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/BricolageGrotesque.ttf");
+      font-weight: 200 800;
+    }
+    #root {
+      --ground: #c9dff0;
+      --ink: #111318;
+      --soft: #2b3340;
+      --quiet: #4a5566;
+      --bubble: #f4f3ef;
+      --accent: #e0412f;
+      --bezel: #111318;
+      --bezel-edge: rgba(17, 19, 24, 0);
+      --shadow: rgba(17, 19, 24, 0.18);
+      position: absolute;
+      inset: 0;
+      background: var(--ground);
+      font-family: "Bricolage Grotesque", sans-serif;
+      color: var(--ink);
+      overflow: hidden;
+    }
+    :root:not([data-theme="dark"]) #film-tap-dark,
+    :root[data-theme="dark"] #film-tap {
+      opacity: 0;
+    }
+    :root[data-theme="dark"] #root {
+      --ground: #1c2027;
+      --ink: #f0f2f6;
+      --soft: #c9d0da;
+      --quiet: #a3adbb;
+      --bubble: #2a2f39;
+      --accent: #f26e5c;
+      --bezel: #050608;
+      --bezel-edge: rgba(255, 255, 255, 0.1);
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+    /* The phone: a 495 x 1072 screen (the captures are 824 x 1784) in a 14 px bezel. */
+    #film-phone {
+      position: absolute;
+      left: 1150px;
+      top: 50px;
+      width: 523px;
+      height: 1100px;
+      border-radius: 72px;
+      background: var(--bezel);
+      box-shadow: 0 0 0 2px var(--bezel-edge), 0 30px 60px var(--shadow);
+    }
+    #film-screen {
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      width: 495px;
+      height: 1072px;
+      border-radius: 58px;
+      overflow: hidden;
+      background: var(--bubble);
+    }
+    .shot {
+      position: absolute;
+      inset: 0;
+    }
+    .shot img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #film-touch {
+      position: absolute;
+      left: 150px;
+      top: 1010px;
+      width: 0;
+      height: 0;
+    }
+    #film-touch-ring {
+      position: absolute;
+      left: -40px;
+      top: -40px;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: rgba(120, 128, 140, 0.35);
+      border: 3px solid rgba(120, 128, 140, 0.8);
+    }
+    .title {
+      position: absolute;
+      left: 160px;
+      width: 920px;
+    }
+    .title h2 {
+      font-size: 84px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.04;
+    }
+    .title p {
+      font-size: 36px;
+      font-weight: 400;
+      line-height: 1.3;
+      margin-top: 22px;
+      color: var(--soft);
+    }
+    .kicker {
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--quiet);
+      margin-bottom: 18px;
+    }
+    #film-ms-number {
+      font-size: 220px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.9;
+      color: var(--accent);
+    }
+    .note {
+      font-size: 28px;
+      color: var(--quiet);
+      margin-top: 18px;
+    }
+    .style-name {
+      position: absolute;
+      left: 160px;
+      top: 700px;
+      font-size: 44px;
+      font-weight: 600;
+      color: var(--soft);
+    }
+    #film-said {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      margin-top: 34px;
+      font-size: 36px;
+      line-height: 1.3;
+      color: var(--ink);
+      background: var(--bubble);
+      border-radius: 22px;
+      padding: 26px 30px;
+      width: 820px;
+    }
+    #film-said svg {
+      flex: none;
+      margin-top: 4px;
+    }
+  </style>
+  <div id="root" data-composition-id="film" data-width="1920" data-height="1200">
+    <div id="film-phone" data-layout-allow-overflow>
+      <div id="film-screen">
+        <!-- The demo home, then the tap, then the options: real frames (video/capture_test.dart).
+             Paths name the light edition; the dark one swaps -light for -dark. -->
+        <div id="film-home" class="shot clip" data-start="0" data-duration="1.5" data-track-index="1" style="z-index: 1">
+          <img data-themed src="assets/app/tap-light/000.png" alt="" />
+        </div>
+        <!-- Media is read before the script runs: one video per edition, the other one hidden. -->
+        <video id="film-tap" class="clip" src="assets/app/tap-light.mp4" muted playsinline data-start="1.4" data-duration="2.9" data-track-index="2" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 2"></video>
+        <video id="film-tap-dark" class="clip" src="assets/app/tap-dark.mp4" muted playsinline data-start="1.4" data-duration="2.9" data-track-index="3" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 2"></video>
+        <div id="film-s0" class="shot clip" data-start="4.2" data-duration="11.6" data-track-index="1" style="z-index: 1"><img data-style src="assets/app/styles/rambla.png" alt="" /></div>
+        <!-- Styles: each screen repaints over the last (the order is in the script). -->
+        <div id="film-s1" class="shot clip" data-start="7.8" data-duration="8" data-track-index="3" style="z-index: 3"><img data-style src="assets/app/styles/atardecer.png" alt="" /></div>
+        <div id="film-s2" class="shot clip" data-start="8.6" data-duration="7.2" data-track-index="4" style="z-index: 4"><img data-style src="assets/app/styles/bruma.png" alt="" /></div>
+        <div id="film-s3" class="shot clip" data-start="9.4" data-duration="6.4" data-track-index="5" style="z-index: 5"><img data-style src="assets/app/styles/pocitos.png" alt="" /></div>
+        <div id="film-s4" class="shot clip" data-start="10.2" data-duration="5.6" data-track-index="6" style="z-index: 6"><img data-style src="assets/app/styles/jacaranda.png" alt="" /></div>
+        <div id="film-s5" class="shot clip" data-start="11" data-duration="4.8" data-track-index="7" style="z-index: 7"><img data-style src="assets/app/styles/lluvia.png" alt="" /></div>
+        <div id="film-s6" class="shot clip" data-start="11.8" data-duration="4" data-track-index="8" style="z-index: 8"><img data-style src="assets/app/styles/boleto.png" alt="" /></div>
+        <div id="film-s7" class="shot clip" data-start="12.8" data-duration="3" data-track-index="9" style="z-index: 9"><img data-style src="assets/app/styles/rambla-dark.png" alt="" /></div>
+        <div id="film-s8" class="shot clip" data-start="13.6" data-duration="2.2" data-track-index="10" style="z-index: 10"><img data-style src="assets/app/styles/lluvia-dark.png" alt="" /></div>
+        <div id="film-s9" class="shot clip" data-start="14.4" data-duration="1.4" data-track-index="11" style="z-index: 11"><img data-style src="assets/app/styles/jacaranda-dark.png" alt="" /></div>
+        <!-- Accessibility, on the waiting step. -->
+        <div id="film-a1" class="shot clip" data-start="15.6" data-duration="7.9" data-track-index="12" style="z-index: 12"><img data-themed src="assets/app/a11y/standard-light.png" alt="" /></div>
+        <div id="film-a2" class="shot clip" data-start="18" data-duration="5.5" data-track-index="13" style="z-index: 13"><img data-themed src="assets/app/a11y/text-light.png" alt="" /></div>
+        <div id="film-a3" class="shot clip" data-start="20" data-duration="3.5" data-track-index="14" style="z-index: 14"><img data-themed src="assets/app/a11y/contrast-light.png" alt="" /></div>
+        <div id="film-a4" class="shot clip" data-start="21.8" data-duration="1.7" data-track-index="15" style="z-index: 15"><img data-themed src="assets/app/settings-light.png" alt="" /></div>
+        <div id="film-touch" class="clip" data-start="1.6" data-duration="0.6" data-track-index="16" style="z-index: 20">
+          <div id="film-touch-ring"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="film-t1" class="title clip" data-start="0.2" data-duration="1.9" data-track-index="20" style="top: 440px">
+      <h2 id="film-t1-h">Pick where<br />you’re going</h2>
+    </div>
+
+    <div id="film-t2" class="title clip" data-start="2.1" data-duration="5.3" data-track-index="20" style="top: 360px">
+      <div id="film-ms-number">39 ms</div>
+      <p id="film-t2-p">and the trip is planned, on the phone, with no server.</p>
+      <div id="film-t2-note" class="note">Median search on a mid-range Android phone</div>
+    </div>
+
+    <div id="film-t3" class="title clip" data-start="7.7" data-duration="7.7" data-track-index="20" style="top: 460px">
+      <h2 id="film-t3-h">Seven styles,<br />light and dark</h2>
+    </div>
+    <div id="film-n1" class="style-name clip" data-start="7.9" data-duration="0.8" data-track-index="21">Sunset</div>
+    <div id="film-n2" class="style-name clip" data-start="8.7" data-duration="0.8" data-track-index="21">Mist</div>
+    <div id="film-n3" class="style-name clip" data-start="9.5" data-duration="0.8" data-track-index="21">Summer</div>
+    <div id="film-n4" class="style-name clip" data-start="10.3" data-duration="0.8" data-track-index="21">Jacaranda</div>
+    <div id="film-n5" class="style-name clip" data-start="11.1" data-duration="0.8" data-track-index="21">Rain</div>
+    <div id="film-n6" class="style-name clip" data-start="11.9" data-duration="1" data-track-index="21">Ticket</div>
+    <div id="film-n7" class="style-name clip" data-start="12.9" data-duration="0.8" data-track-index="21">Essential at night</div>
+    <div id="film-n8" class="style-name clip" data-start="13.7" data-duration="0.8" data-track-index="21">Storm</div>
+    <div id="film-n9" class="style-name clip" data-start="14.5" data-duration="0.9" data-track-index="21">Jacaranda at night</div>
+
+    <div id="film-t4" class="title clip" data-start="15.7" data-duration="2.2" data-track-index="20" style="top: 360px">
+      <div class="kicker">Accessibility</div>
+      <h2 id="film-t4-h">Every step, read aloud</h2>
+      <div id="film-said">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M19 5a10 10 0 0 1 0 14" /></svg>
+        <span id="film-said-text">“Wait for the D1. Arrives in 2 minutes, 740 meters away.”</span>
+      </div>
+    </div>
+    <div id="film-t5" class="title clip" data-start="18" data-duration="1.9" data-track-index="20" style="top: 400px">
+      <div class="kicker">Accessibility</div>
+      <h2 id="film-t5-h">Text up to 200%,<br />and bold</h2>
+    </div>
+    <div id="film-t6" class="title clip" data-start="20" data-duration="1.7" data-track-index="20" style="top: 400px">
+      <div class="kicker">Accessibility</div>
+      <h2 id="film-t6-h">High contrast, 7:1</h2>
+    </div>
+    <div id="film-t7" class="title clip" data-start="21.8" data-duration="1.7" data-track-index="20" style="top: 400px">
+      <div class="kicker">Accessibility</div>
+      <h2 id="film-t7-h">Its own settings,<br />on top of the phone’s</h2>
+    </div>
+  </div>
+  <script>
+    // The edition (index.html's "theme" variable): the ground and ink switch on
+    // data-theme, the app's screens on their file names.
+    const theme = ((window.__hyperframes?.getVariables?.() ?? {}).theme ?? (window.__hfVariables ?? {}).theme) === "dark" ? "dark" : "light";
+    // Both the host in index.html and this scene's #root carry the id.
+    const root = document.querySelector('[data-composition-id="film"]');
+    document.documentElement.dataset.theme = theme;
+    if (theme === "dark") {
+      root.querySelectorAll("[data-themed]").forEach((e) => (e.src = e.getAttribute("src").replace("-light", "-dark")));
+    }
+    // The styles: the edition's own mode first, then three in the other mode.
+    const styles = {
+      light: [
+        ["rambla", ""], ["atardecer", "Sunset"], ["bruma", "Mist"], ["pocitos", "Summer"], ["jacaranda", "Jacaranda"],
+        ["lluvia", "Rain"], ["boleto", "Ticket"], ["rambla-dark", "Essential at night"], ["lluvia-dark", "Storm"], ["jacaranda-dark", "Jacaranda at night"],
+      ],
+      dark: [
+        ["rambla-dark", ""], ["atardecer-dark", "Dusk"], ["bruma-dark", "Before dawn"], ["pocitos-dark", "Night"], ["jacaranda-dark", "Jacaranda at night"],
+        ["lluvia-dark", "Storm"], ["boleto-dark", "Ticket at night"], ["rambla", "Essential"], ["lluvia", "Rain"], ["jacaranda", "Jacaranda"],
+      ],
+    }[theme];
+    const shots = root.querySelectorAll(".shot img[data-style]");
+    const names = root.querySelectorAll(".style-name");
+    styles.forEach(([file, name], i) => {
+      shots[i].src = "assets/app/styles/" + file + ".png";
+      if (i > 0) names[i - 1].textContent = name;
+    });
+
+    const tl = gsap.timeline({ paused: true });
+    const wipe = (sel, at) =>
+      tl.fromTo(sel, { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.45, ease: "power2.inOut" }, at);
+    const title = (sel, at) =>
+      tl.fromTo(sel, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.5, ease: "power3.out" }, at);
+
+    // Hook: the phone arrives, the title wipes in.
+    tl.fromTo("#film-phone", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 0);
+    title("#film-t1-h", 0.25);
+    // The touch on "Plaza Independencia".
+    tl.fromTo("#film-touch-ring", { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: "power2.out" }, 1.62);
+    tl.fromTo("#film-touch-ring", { opacity: 1 }, { opacity: 0, scale: 1.4, duration: 0.3, ease: "power1.out", immediateRender: false }, 1.95);
+
+    // 39 ms: the number lands as the options do.
+    tl.fromTo("#film-ms-number", { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.35, ease: "power3.out" }, 2.15);
+    tl.fromTo("#film-t2-p", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 2.6);
+    tl.fromTo("#film-t2-note", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 3.1);
+    // Push in on the options sheet, then back.
+    tl.fromTo("#film-phone", { scale: 1, transformOrigin: "50% 100%" }, { scale: 1.26, duration: 0.6, ease: "power2.inOut", immediateRender: false }, 2.5);
+    tl.fromTo("#film-phone", { scale: 1.26 }, { scale: 1, duration: 0.6, ease: "power2.inOut", immediateRender: false }, 6.6);
+
+    // Styles.
+    title("#film-t3-h", 7.7);
+    wipe("#film-s1 img", 7.8);
+    wipe("#film-s2 img", 8.6);
+    wipe("#film-s3 img", 9.4);
+    wipe("#film-s4 img", 10.2);
+    wipe("#film-s5 img", 11);
+    wipe("#film-s6 img", 11.8);
+    wipe("#film-s7 img", 12.8);
+    wipe("#film-s8 img", 13.6);
+    wipe("#film-s9 img", 14.4);
+
+    // Accessibility.
+    wipe("#film-a1 img", 15.6);
+    title("#film-t4-h", 15.75);
+    tl.fromTo("#film-said", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 16.3);
+    wipe("#film-a2 img", 18);
+    title("#film-t5-h", 18.05);
+    wipe("#film-a3 img", 20);
+    title("#film-t6-h", 20.05);
+    wipe("#film-a4 img", 21.8);
+    title("#film-t7-h", 21.85);
+
+    // The phone leaves for the end card.
+    tl.fromTo("#film-phone", { opacity: 1, y: 0 }, { opacity: 0, y: 60, duration: 0.45, ease: "power2.in", immediateRender: false }, 23.0);
+
+    window.__timelines["film"] = tl;
+  </script>
+</template>
