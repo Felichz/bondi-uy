@@ -23,11 +23,11 @@ Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usua
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/00-film-dark.webp">
-  <img src="docs/readme/00-film-light.webp" width="100%" alt="BondiUY product film, 28 seconds, made from frames of the real app in demo mode. A tap on Plaza Independencia and the trip options appear: the median search takes 39 ms on a mid-range Android phone. The options screen changes through its seven styles, light and dark. Then accessibility: each step read aloud, text up to 200% and bold, high contrast at 7:1, and the app's own accessibility settings. It ends on Try the demo at bondiuy.medanolabs.com.">
+  <img src="docs/readme/00-film-light.webp" width="100%" alt="BondiUY product film, 63 seconds, recorded from the real app in demo mode. It opens on the problem: eight ways to get across Montevideo in a plain list, and which one is best? Then the app: Tres Cruces is typed into the search, the suggestion is picked and the trip options appear, planned on the phone in 39 ms. A light walks down the options card, from the choices to the verdict to the trade-off, and one tap on each choice button shows why each option wins. The trip then runs sped up, step by step: walk, wait for the 526, ride, walk, arrival. The options screen changes through the seven styles of its edition and two of the other one. Then the accessibility options are turned on one by one: larger text, bold text and high contrast at 7:1. It ends on Try the demo at bondiuy.medanolabs.com.">
 </picture>
 
-The film is a HyperFrames project in [video/](video/SPEC.md), built from frames of the real app
-(`flutter test video/capture_test.dart`).
+The film is a HyperFrames project in [video/](video/SPEC.md). Its footage is the real app, recorded at 60 fps in
+continuous takes (`flutter test video/record_test.dart`, then `bash video/encode.sh`).
 
 ## Accessibility
 

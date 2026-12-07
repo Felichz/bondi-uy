@@ -2,3 +2,4 @@ renders/
 snapshots/
 # The app frames: flutter test video/capture_test.dart (from the repo root).
 assets/app/
+assets/take/
