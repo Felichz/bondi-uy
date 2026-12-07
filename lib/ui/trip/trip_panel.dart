@@ -992,10 +992,15 @@ class _BusThatComes extends StatelessWidget {
   }
 }
 
+/// Where the race track last put you and the bus (0 at the stop, 1 at the
+/// end of its half), for tests.
+@visibleForTesting
+({double you, double bus})? raceShown;
+
 /// The race track: the stop in the middle, you on the left and the bus on
 /// the right at distances proportional to the seconds each still needs.
 /// The positions glide when the times change (a new GPS fix, a bus reading).
-class _RaceTrack extends StatelessWidget {
+class _RaceTrack extends StatefulWidget {
   final int you;
   final int bus;
   final String line;
@@ -1008,12 +1013,30 @@ class _RaceTrack extends StatelessWidget {
   });
 
   @override
+  State<_RaceTrack> createState() => _RaceTrackState();
+}
+
+class _RaceTrackState extends State<_RaceTrack> {
+  /// Seconds per half of the track. Set by the longer of the two times (never
+  /// under a minute, so a stop a few seconds away does not look like a jump)
+  /// and kept while the same bus comes: it only grows (a bus running late),
+  /// never shrinks, or each minute the bus gains would push your dot back.
+  double? _scale;
+
+  @override
+  void didUpdateWidget(_RaceTrack old) {
+    super.didUpdateWidget(old);
+    if (old.line != widget.line) _scale = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = BondiColors.of(context);
-    // The longer of the two times fills its half; never closer than a
-    // minute, so a stop a few seconds away does not look like a jump.
-    final scale = math.max(60, math.max(you, bus)) * 1.08;
+    final you = widget.you, bus = widget.bus;
+    final needed = math.max(60, math.max(you, bus)) * 1.08;
+    final scale = _scale = math.max(_scale ?? 0, needed);
     final reduce = MediaQuery.of(context).disableAnimations;
+    raceShown = (you: you / scale, bus: bus / scale);
     return TweenAnimationBuilder<Offset>(
       tween: Tween(end: Offset(you / scale, bus / scale)),
       duration: reduce ? Duration.zero : const Duration(milliseconds: 700),
@@ -1024,8 +1047,8 @@ class _RaceTrack extends StatelessWidget {
               font: DefaultTextStyle.of(context).style,
               you: f.dx.clamp(0.0, 1.0),
               bus: f.dy.clamp(0.0, 1.0),
-              line: line,
-              live: live,
+              line: widget.line,
+              live: widget.live,
               c: c,
             ),
           ),
