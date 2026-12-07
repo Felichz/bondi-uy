@@ -27,6 +27,7 @@ SHOTS:
 BANNED:  invented UI; text that drifts after landing; two things to read at once (each title
          holds alone before the next thing moves); the logo docked in a corner.
 RENDER:  npx hyperframes@0.8.139 render --variables '{"theme":"light","look":"map"}' -o renders/x.mp4
-README:  docs/readme/00-film-{light,dark}.webp, from the map renders:
-         ffmpeg -i x.mp4 -vf "fps=12,scale=800:-1:flags=lanczos" -c:v libwebp -loop 0 -quality 55
-           -compression_level 6 -preset picture -an 00-film-light.webp
+README:  the film is web/film/bondiuy-film-{light,dark}.mp4, served by the demo site at
+         bondiuy.medanolabs.com/film/ (a Worker asset: 25 MiB at most), from the map renders:
+         ffmpeg -i x.mp4 -c:v libx264 -preset veryslow -crf 22 -pix_fmt yuv420p -movflags +faststart -an
+         The README shows a poster (docs/readme/00-film-*.webp, the frame at 17.5 s) linked to it.

@@ -21,10 +21,14 @@ Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usua
   <img src="docs/readme/02-trip-light.webp" width="100%" alt="BondiUY, three phone screenshots. From the map to your stop. The demo replays trips recorded from the real network, so it needs no GPS and no server. 1, Pick where you’re going. 2, Choose a trip. 3, Ride, and get off at the right stop.">
 </picture>
 
+<a href="https://bondiuy.medanolabs.com/film/bondiuy-film-light.mp4">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/00-film-dark.webp">
-  <img src="docs/readme/00-film-light.webp" width="100%" alt="BondiUY product film, 63 seconds, recorded from the real app in demo mode. It opens on the problem: eight ways to get across Montevideo in a plain list, and which one is best? Then the app: Tres Cruces is typed into the search, the suggestion is picked and the trip options appear, planned on the phone in 39 ms. A light walks down the options card, from the choices to the verdict to the trade-off, and one tap on each choice button shows why each option wins. The trip then runs sped up, step by step: walk, wait for the 526, ride, walk, arrival. The options screen changes through the seven styles of its edition and two of the other one. Then the accessibility options are turned on one by one: larger text, bold text and high contrast at 7:1. It ends on Try the demo at bondiuy.medanolabs.com.">
+  <img src="docs/readme/00-film-light.webp" width="100%" alt="Play the BondiUY product film, 63 seconds, recorded from the real app in demo mode. It opens on the problem: eight ways to get across Montevideo in a plain list, and which one is best? Then the app: Tres Cruces is typed into the search, the suggestion is picked and the trip options appear, planned on the phone in 39 ms. A light walks down the options card, from the choices to the verdict to the trade-off, and one tap on each choice button shows why each option wins. The trip then runs sped up, step by step: walk, wait for the 526, ride, walk, arrival. The options screen changes through the seven styles of its edition and two of the other one. Then the accessibility options are turned on one by one: larger text, bold text and high contrast at 7:1. It ends on Try the demo at bondiuy.medanolabs.com.">
 </picture>
+</a>
+
+**Watch the film (63 s):** [light](https://bondiuy.medanolabs.com/film/bondiuy-film-light.mp4) · [dark](https://bondiuy.medanolabs.com/film/bondiuy-film-dark.mp4)
 
 The film is a HyperFrames project in [video/](video/SPEC.md). Its footage is the real app, recorded at 60 fps in
 continuous takes (`flutter test video/record_test.dart`, then `bash video/encode.sh`).
