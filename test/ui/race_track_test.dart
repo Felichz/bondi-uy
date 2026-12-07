@@ -6,7 +6,6 @@
 
 import 'package:bondi_uy/contract/app_state.dart';
 import 'package:bondi_uy/ui/trip/trip_panel.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
