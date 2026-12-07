@@ -6,6 +6,7 @@
 import 'package:bondi_uy/contract/app_state.dart';
 import 'package:bondi_uy/ui/texts/language_preference.dart';
 import 'package:bondi_uy/ui/texts/texts.dart';
+import 'package:bondi_uy/ui/map/scene_painter.dart';
 import 'package:bondi_uy/ui/theme/look.dart';
 import 'package:bondi_uy/ui/theme/sky.dart';
 import 'package:bondi_uy/ui/theme/theme_preference.dart';
@@ -68,6 +69,48 @@ void main() {
     await a.wait(const Duration(milliseconds: 600));
     expect(_lookOnScreen(tester).printed, isFalse);
     expect(rr(26), BorderRadius.circular(26));
+    await a.close();
+  });
+
+  testWidgets('a new style or mode redraws the screen without starting over', (
+    tester,
+  ) async {
+    // It used to remount the whole screen: the map started over, the bus
+    // faded in again and its balloon was gone for half a second.
+    final a = await Harness.mount(tester, prefix: 'settings', demo: true);
+    await a.wait(const Duration(seconds: 2));
+    await a.tap('demo-destination-plaza-independencia');
+    await a.until(
+      () =>
+          a.phase is OptionsPhase &&
+          (a.phase as OptionsPhase).status == OptionsStatus.ready,
+      reason: 'options',
+    );
+    await a.wait(const Duration(seconds: 1));
+    final map = tester.state(find.byKey(const ValueKey('map')));
+    // The bus's balloon (its minutes change as it comes).
+    bool busBalloon() =>
+        SceneDrawer.last!.balloonsPlaced.any((g) => g.startsWith('Llega en'));
+    expect(busBalloon(), isTrue);
+    final count = SceneDrawer.last!.balloonsPlaced.length;
+    final skins = a.container.read(skinProvider.notifier);
+    final theme = a.container.read(preferenceThemeProvider.notifier);
+    for (final change in <void Function()>[
+      () => skins.pin(Skin.atardecer),
+      () => theme.pin(ThemeMode.dark),
+      () => skins.pin(Skin.boleto),
+    ]) {
+      change();
+      for (var i = 0; i < 30; i++) {
+        await a.wait(
+          const Duration(milliseconds: 16),
+          step: const Duration(milliseconds: 16),
+        );
+        expect(busBalloon(), isTrue, reason: 'frame $i');
+        expect(SceneDrawer.last!.balloonsPlaced, hasLength(count));
+      }
+      expect(tester.state(find.byKey(const ValueKey('map'))), same(map));
+    }
     await a.close();
   });
 

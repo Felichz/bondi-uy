@@ -89,7 +89,9 @@ class BondiApp extends ConsumerWidget {
         supportedLocales: const [Locale('es', 'UY'), Locale('en')],
         // Changing language rebuilds everything with the new texts (the
         // logic and its state live outside, in the providers: nothing is lost).
-        home: HomeScreen(key: ValueKey((language, skin, contrast))),
+        // A new style or contrast is only redrawn (_Restyle): the screen stays
+        // the same, so the map keeps its markers and balloons where they are.
+        home: HomeScreen(key: ValueKey(language)),
         // On the web, on wide screens, inside a phone frame.
         builder: (context, child) {
           final forced = ref.watch(frameForcedProvider);
@@ -97,7 +99,9 @@ class BondiApp extends ConsumerWidget {
           // the frame: they are the app's, not the page's around it).
           return WebFrame(
             force: forced != null,
-            child: A11yScope(child: child!),
+            child: A11yScope(
+              child: _Restyle(look: (skin, contrast), child: child!),
+            ),
           );
         },
       ),
@@ -106,6 +110,38 @@ class BondiApp extends ConsumerWidget {
 }
 
 SemanticsHandle? _webSemantics;
+
+/// Builds everything below again when [look] changes. The style and the
+/// contrast are read from globals ([pinSkin], [pinContrast]) as well as from
+/// the theme, so a widget that only reads the globals would not hear of the
+/// change. Rebuilding keeps every widget's state: remounting the screen
+/// instead made the map start over (the bus faded in again and its balloon
+/// came back half a second later).
+class _Restyle extends StatefulWidget {
+  final Object look;
+  final Widget child;
+  const _Restyle({required this.look, required this.child});
+
+  @override
+  State<_Restyle> createState() => _RestyleState();
+}
+
+class _RestyleState extends State<_Restyle> {
+  @override
+  void didUpdateWidget(_Restyle old) {
+    super.didUpdateWidget(old);
+    if (old.look == widget.look) return;
+    void dirty(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(dirty);
+    }
+
+    (context as Element).visitChildren(dirty);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -204,32 +240,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   _ => tx.mapTrip,
                 },
                 excludeSemantics: true,
-                child: BondiMap(
-                  key: const ValueKey('map'),
-                  scene: buildScene(status, uiMap),
-                  framing: framingOf(status, uiMap),
-                  style: c.map,
-                  margins: margins,
-                  obstacles: ref.watch(mapObstaclesProvider),
-                  controller: ref.watch(controllerMapProvider),
-                  source: ref.watch(sourceTilesProvider),
-                  decodeInIsolate: ref.watch(tilesInIsolateProvider),
-                  onTapStop:
-                      status.phase is ExplorePhase
-                          ? ref.read(appActionsProvider).queryStop
-                          : null,
-                  onTapMap:
-                      status.stopQueried != null
-                          ? ref.read(appActionsProvider).closeStop
-                          : null,
-                  // Development (simulated mode): "I am here".
-                  onLongPressMap:
-                      status.canPlaceUser && status.phase is ExplorePhase
-                          ? (place) {
-                            HapticFeedback.selectionClick();
-                            ref.read(appActionsProvider).placeUser(place);
-                          }
-                          : null,
+                // Its own layer: the panels animating over it don't repaint
+                // the map (and the film can capture the map alone).
+                child: RepaintBoundary(
+                  key: const ValueKey('map-layer'),
+                  child: BondiMap(
+                    key: const ValueKey('map'),
+                    scene: buildScene(status, uiMap),
+                    framing: framingOf(status, uiMap),
+                    style: c.map,
+                    margins: margins,
+                    obstacles: ref.watch(mapObstaclesProvider),
+                    controller: ref.watch(controllerMapProvider),
+                    source: ref.watch(sourceTilesProvider),
+                    decodeInIsolate: ref.watch(tilesInIsolateProvider),
+                    onTapStop:
+                        status.phase is ExplorePhase
+                            ? ref.read(appActionsProvider).queryStop
+                            : null,
+                    onTapMap:
+                        status.stopQueried != null
+                            ? ref.read(appActionsProvider).closeStop
+                            : null,
+                    // Development (simulated mode): "I am here".
+                    onLongPressMap:
+                        status.canPlaceUser && status.phase is ExplorePhase
+                            ? (place) {
+                              HapticFeedback.selectionClick();
+                              ref.read(appActionsProvider).placeUser(place);
+                            }
+                            : null,
+                  ),
                 ),
               ),
             ),
