@@ -33,25 +33,34 @@ OUT = HERE.parent / 'renders/campo'
 W, H, FPS = 1080, 1350, 30
 SRC_W, SRC_H = 824, 1784                      # the takes' screen
 
-# ---- story (output seconds); the plan take plays 1:1 from 0, its events from plan-light.json ----
-EV = {k: v / 60 for k, v in json.load(open(TAKE / 'plan-light.json')).items() if isinstance(v, (int, float))}
+# ---- story (output seconds) ----
+# The plan take plays 1:1 from 0 (its events in plan-light.json), except that the options screen, which is still,
+# holds for HOLD seconds from FREEZE: the reading guide gets its time before the taps on the choices change the card.
+TEV = {k: v / 60 for k, v in json.load(open(TAKE / 'plan-light.json')).items() if isinstance(v, (int, float))}
 AEV = {k: v / 60 for k, v in json.load(open(TAKE / 'access-light.json')).items() if isinstance(v, (int, float))}
-PLAN_END = EV['end']                          # 35.9
-OPT = EV['options']
+OPT = TEV['options']
+FREEZE, HOLD = OPT + 3.0, 2.6
+EV = {k: v + HOLD if v > FREEZE else v for k, v in TEV.items()}   # the take's events in output time
+def take_time(t): return t if t < FREEZE else FREEZE if t < FREEZE + HOLD else t - HOLD
+PLAN_END = EV['end']
 S = PLAN_END                                  # styles
 SW = [S + t for t in (0.9, 1.56, 2.22, 2.88, 3.54, 4.2, 5.25, 6.2)]
 A = S + 7.6                                   # accessibility take
 E = A + AEV['end']                            # its end
 T = E + 3.2                                   # the body's end; the plate follows
-GUIDE = [OPT + 3.9, OPT + 5.65, OPT + 7.4]
-GEND = OPT + 9.1
+# The reading guide: with "It compares trips for you" the light holds the whole card (the three parts at once);
+# then the words go, and the light walks the parts one by one, each with its word beside the phone.
+GALL = OPT + 3.5
+GUIDE = [OPT + 6.2, OPT + 8.0, OPT + 9.8]
+GEND = OPT + 11.5
 STILLS = [('light', k) for k in range(7)] + [('dark', 1), ('dark', 3)]
 
 LABELS = [  # name, in, out, where
     ('titulo', 0.4, 2.55, 'top'),
     ('paso-1', 3.0, EV['tap'] - 0.1, 'top'),
     ('paso-2', EV['tap'] + 0.3, OPT + 2.35, 'top'),
-    ('paso-3', OPT + 2.65, EV['start'] - 0.2, 'top'),
+    ('paso-3', OPT + 2.65, GUIDE[0] - 0.35, 'top'),
+    ('paso-3', GEND + 0.3, EV['start'] - 0.2, 'top'),
     ('paso-4', EV['start'] + 0.1, PLAN_END - 0.2, 'top'),
     ('tag', EV['start'] + 0.5, EV['arrived'], 'bottom'),
     ('paso-5', S + 0.2, A - 0.2, 'top'),
@@ -142,18 +151,22 @@ def wipe(under, over, k):
 
 # The reading guide, in take pixels (the film's SPOT, from its 467 px wide screen).
 SPOT = [[v * SRC_W / 467 for v in r] for r in ([19, 569, 429, 82], [26, 651, 384, 49], [26, 703, 400, 49])]
+ALL = [min(r[0] for r in SPOT), SPOT[0][1], max(r[0] + r[2] for r in SPOT) - min(r[0] for r in SPOT),
+       SPOT[2][1] + SPOT[2][3] - SPOT[0][1]]   # the three parts together
 
 
 def guide_state(t):
-    """(rect, opacity, word index, word blend) of the reading guide at t, or None"""
-    if t < GUIDE[0] or t > GEND + .35: return None
-    op = min(out3((t - GUIDE[0]) / .35), 1 - out3((t - GEND) / .35))
-    rect, word, blend = SPOT[0], 0, 1.
-    for i in (1, 2):
+    """(rect, opacity, word index or -1, word blend) of the reading guide at t, or None"""
+    if t < GALL or t > GEND + .35: return None
+    op = min(out3((t - GALL) / .35), 1 - out3((t - GEND) / .35))
+    rect, word, blend = ALL, -1, 1.
+    prev = ALL
+    for i in range(3):
         if t >= GUIDE[i]:
             k = expo_io((t - GUIDE[i]) / .6)
-            rect = [a + (b - a) * k for a, b in zip(SPOT[i - 1], SPOT[i])]
+            rect = [a + (b - a) * k for a, b in zip(prev, SPOT[i])]
             word, blend = i, min(1., (t - GUIDE[i]) / .3)
+        prev = SPOT[i]
     return rect, op, word, blend
 
 
@@ -176,11 +189,11 @@ def guided(img, g):
 
 def screen_at(t):
     if t < S:
-        img = plan(t)
+        img = plan(take_time(t))
         g = guide_state(t)
         return guided(img, g) if g else img
     if t < A:
-        base = plan(PLAN_END)
+        base = plan(TEV['end'])
         img = wipe(base, still(0), (t - S) / .55)
         for k, at in enumerate(SW):
             img = wipe(img, still(k + 1), (t - at) / .55)
@@ -222,7 +235,7 @@ def place_labels(canvas, t):
 
 def place_tip(canvas, t, to_canvas):
     g = guide_state(t)
-    if not g: return
+    if not g or g[2] < 0: return               # over the whole card the title says it: no word
     rect, op, word, blend = g
     x, y, w, h = rect
     sx, sy = to_canvas(*F(0, y + h / 2))                      # the screen's left edge, level with the light
@@ -234,8 +247,8 @@ def place_tip(canvas, t, to_canvas):
         if a2 < 1:
             im = im.copy(); im.putalpha(im.getchannel('A').point(lambda v: int(v * a2)))
         canvas.alpha_composite(im, (int(sx - 34 - tw - PAD), int(sy - th / 2 - PAD)))
-    d = ImageDraw.Draw(canvas)
-    d.line((sx - 32, sy, sx - 4, sy), fill=(239, 228, 204, int(230 * op)), width=3)
+    line = op * (blend if word == 0 else 1)
+    ImageDraw.Draw(canvas).line((sx - 32, sy, sx - 4, sy), fill=(239, 228, 204, int(230 * line)), width=3)
 
 
 # ---- the frame ----
@@ -316,7 +329,7 @@ def main():
     body = OUT / 'body.mp4'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(FPS), '-i', str(OUT / 'frames' / '%05d.jpg'),
                     '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', str(body)], check=True)
-    final = OUT / 'bondiuy-campo-4x5.mp4'
+    final = OUT / next((a.split('=')[1] for a in args if a.startswith('--out=')), 'bondiuy-campo-4x5.mp4')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(body), '-i', str(SET / 'placa-4x5.mp4'), '-filter_complex',
                     f'[1:v]scale={W}:{H},fps={FPS},format=yuv420p,setsar=1,settb=AVTB[p];[0:v]fps={FPS},format=yuv420p,setsar=1,settb=AVTB[b];'
                     f'[b][p]xfade=transition=fade:duration=0.4:offset={T - 0.4:.3f}[v]',

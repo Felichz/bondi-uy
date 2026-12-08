@@ -19,13 +19,14 @@ const puppeteer = require(process.env.PUPPETEER_CORE ?? path.join(HERE, '../../.
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const FONTS = pathToFileURL(path.join(SET, 'fonts') + '/').href;
 
+// Each card is one idea of the film, not a step of one trip, so they carry no numbers.
 const steps = [
-  ['01', 'Pick where you’re going'],
-  ['02', 'Planned on the phone in 39 ms'],
-  ['03', 'It compares them for you'],
-  ['04', 'It takes you there, step by step'],
-  ['05', 'Seven styles, light and dark'],
-  ['06', 'Accessibility options'],
+  'Pick where you’re going',
+  'Planned on the phone in 39 ms',
+  'It compares trips for you',
+  'It takes you there, step by step',
+  'Seven styles, light and dark',
+  'Accessibility options',
 ];
 // One word beside the phone for what the light is on, in the order the eye reads the options card.
 const tips = ['Choices', 'Verdict', 'Trade-off'];
@@ -52,7 +53,7 @@ html,body{margin:0;background:transparent}
 .title span{display:block;margin-top:6px;font:400 19px/1.2 H;color:#5a4a3a}
 `;
 const items = [
-  ...steps.map(([n, t], i) => [`paso-${i + 1}`, `<div class="card"><span class="n">${n}</span><span class="t">${t}</span></div>`]),
+  ...steps.map((t, i) => [`paso-${i + 1}`, `<div class="card"><span class="t">${t}</span></div>`]),
   ...tips.map((t, i) => [`tip-${i}`, `<div class="tip"><i></i>${t}</div>`]),
   ...styles.map((t, i) => [`estilo-${i}`, `<span class="sub">${t}</span>`]),
   ...access.map((t, i) => [`a11y-${i}`, `<span class="sub">${t}</span>`]),
