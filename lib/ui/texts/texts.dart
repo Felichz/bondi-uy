@@ -150,6 +150,7 @@ abstract class Texts {
   String storyFewerChanges(int n, int instead);
   String storyEarlier(String min, String time);
   String storyArrive(String time);
+  String storyLater(String min, String time);
   String recLeastWalk(String walk);
   String recFirst(String time);
   String withoutChanging(String phrase);
@@ -584,6 +585,8 @@ class SpanishTexts extends Texts {
   String storyEarlier(String min, String time) => 'Llegás $min antes: $time';
   @override
   String storyArrive(String time) => 'Llegás $time';
+  @override
+  String storyLater(String min, String time) => 'Llegás $min más tarde: $time';
   @override
   String recLeastWalk(String walk) => 'Es la que menos caminás: $walk';
   @override
@@ -1200,6 +1203,9 @@ class EnglishTexts extends Texts {
       'You arrive $min earlier: $time';
   @override
   String storyArrive(String time) => 'You arrive at $time';
+  @override
+  String storyLater(String min, String time) =>
+      'You arrive $min later: $time';
   @override
   String recLeastWalk(String walk) => 'The least walking: $walk';
   @override

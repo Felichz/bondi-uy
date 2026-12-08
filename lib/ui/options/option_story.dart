@@ -100,34 +100,54 @@ OptionStory storyOf(
     };
     if (gain != null) break;
   }
-  // An option that gains nothing is not a card; if one is asked about
-  // anyway (behind "Ver más"), its arrival.
-  gain ??= tx.storyArrive(time(o.arrival));
-
   // Line 2: up to two costs, in the same order.
   final costs =
-      <String?>[
+      <(_Axis, String)?>[
         for (final axis in order)
           switch (axis) {
             _Axis.walk =>
               o.walkMeters - rec.walkMeters >= _costMeters
-                  ? tx.costWalkInstead(
-                    distance(o.walkMeters),
-                    distance(rec.walkMeters),
+                  ? (
+                    axis,
+                    tx.costWalkInstead(
+                      distance(o.walkMeters),
+                      distance(rec.walkMeters),
+                    ),
                   )
                   : null,
             _Axis.transfers =>
               o.transfers > rec.transfers
-                  ? tx.costChanges(o.transfers, rec.transfers)
+                  ? (axis, tx.costChanges(o.transfers, rec.transfers))
                   : null,
             _Axis.time =>
               _later(o, rec) >= _costMinutes
-                  ? tx.costLater(minutes(_later(o, rec)), time(o.arrival))
+                  ? (
+                    axis,
+                    tx.costLater(minutes(_later(o, rec)), time(o.arrival)),
+                  )
                   : null,
           },
-      ].whereType<String>().toList();
-  return OptionStory(gain, _costLine(costs));
+      ].whereType<(_Axis, String)>().toList();
+  if (gain != null) {
+    return OptionStory(gain, _costLine([for (final c in costs) c.$2]));
+  }
+  // It gains nothing worth saying, and it is a card all the same (one swipe
+  // away): line 1 says its first cost plainly, "You arrive 14 min later:
+  // 13:59", instead of its arrival with the news below it after "but".
+  if (costs.isEmpty) return OptionStory(tx.storyArrive(time(o.arrival)));
+  final (axis, cost) = costs.first;
+  final headline =
+      axis == _Axis.time
+          ? tx.storyLater(minutes(_later(o, rec)), time(o.arrival))
+          : _capitalized(cost);
+  return OptionStory(
+    headline,
+    _costLine([for (final c in costs.skip(1)) c.$2]),
+  );
 }
+
+String _capitalized(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// An option among [all] that is at least as good as [o] in arrival, walking
 /// and changes, and better in one of them (the first such, in [all]'s order:

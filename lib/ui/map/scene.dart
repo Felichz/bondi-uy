@@ -182,6 +182,11 @@ class MarkerBus extends MapMarker {
   final Coordinate? limit;
   @override
   final List<Coordinate>? path;
+
+  /// Which bus this is, when the scene knows (the trip option it belongs to):
+  /// another one is never slid from where the last one was, it fades out
+  /// there and the new one appears (vehicles.dart).
+  final String? vehicle;
   const MarkerBus(
     super.coordinate, {
     required this.line,
@@ -191,6 +196,7 @@ class MarkerBus extends MapMarker {
     this.heading,
     this.limit,
     this.path,
+    this.vehicle,
     super.balloon,
   });
 
@@ -204,6 +210,7 @@ class MarkerBus extends MapMarker {
     heading: heading ?? this.heading,
     limit: limit,
     path: path,
+    vehicle: vehicle,
     balloon: balloon,
   );
 }
@@ -417,7 +424,13 @@ MapScene buildScene(AppState s, MapUiStatus ui) {
             );
           }
           marks.add(
-            _markerBus(bus, stop: option.firstBus?.boarding.coordinate),
+            _markerBus(
+              bus,
+              stop: option.firstBus?.boarding.coordinate,
+              // Each option has its own bus: going to another option shows
+              // another bus, it doesn't move this one there.
+              vehicle: option.id,
+            ),
           );
         }
       } else {
@@ -517,7 +530,8 @@ BusLeg? _boarding(TripPhase f) {
   return next is BusLeg ? next : null;
 }
 
-MarkerBus _markerBus(BusInPath bus, {Coordinate? stop}) => MarkerBus(
+MarkerBus _markerBus(BusInPath bus, {Coordinate? stop, String? vehicle}) =>
+    MarkerBus(
   bus.position!,
   line: bus.line,
   live: bus.live,
@@ -526,6 +540,7 @@ MarkerBus _markerBus(BusInPath bus, {Coordinate? stop}) => MarkerBus(
   heading: bus.heading,
   limit: stop,
   path: bus.path ?? bus.approximation,
+  vehicle: vehicle,
   balloon: Balloon(
     bus.minutes <= 0 ? tx.arriving : tx.arrivesIn(minutes(bus.minutes)),
     line: bus.line,

@@ -160,6 +160,35 @@ void main() {
     expect(_read(storyOf(d11, [d11, plain])), 'Es la que llega primero: 08:57');
   });
 
+  // Seen on a phone (bondiuy.medanolabs.com, to Plaza Independencia): the
+  // second card read "You arrive at 13:59 / but you arrive 14 min later
+  // (13:59)". It walked a little less than the recommended one (not enough
+  // to say) and arrived later, so it gained nothing and wasn't beaten on
+  // every count either. Every option is a card, one swipe away, so line 1
+  // says the news plainly.
+  test('an option that gains nothing says its cost in line 1', () {
+    final rec = _o('rec', '13:45', walk: 600, recommended: true);
+    final later = _o('104', '13:59', walk: 530);
+    expect(
+      _read(storyOf(later, [rec, later])),
+      'Llegás 14 min más tarde: 13:59',
+    );
+    pinLanguage(Language.en);
+    expect(
+      _read(storyOf(later, [rec, later])),
+      'You arrive 14 min later: 13:59',
+    );
+    // Two costs: the first is line 1, the other stays in line 2.
+    pinLanguage(Language.es);
+    final worse = _o('x', '13:59', buses: 2, walk: 560);
+    expect(
+      _read(
+        storyOf(worse, [rec, worse], preference: TripPreference.arriveSooner),
+      ),
+      'Llegás 14 min más tarde: 13:59 / pero cambiás de ómnibus una vez',
+    );
+  });
+
   test('a lone option just says when you arrive', () {
     final only = _o('only', '08:40', recommended: true);
     expect(_read(storyOf(only, [only])), 'Llegás 08:40');

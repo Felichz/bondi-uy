@@ -25,6 +25,9 @@ class VehiclesScene {
   final Map<String, PredictedMovement> _vehicles = {};
   final Map<String, (Coordinate, bool)> _lastReading = {};
 
+  /// Which bus each mover was last (MarkerBus.vehicle), when the scene says.
+  final Map<String, String?> _vehicleOf = {};
+
   /// Last marker shown for each mover and when it appeared: when it changes
   /// shape (your dot -> you on the bus) or leaves (the bus that arrived), the
   /// old one fades out and the new one appears, instead of jumping.
@@ -58,6 +61,14 @@ class VehiclesScene {
       final path = m.path;
       final still = m is MarkerUser && m.still;
       final mov = _vehicles[k];
+      // Another bus by name (the options' buses: one per option), wherever
+      // it is: not the same one moving there.
+      final vehicle = m is MarkerBus ? m.vehicle : null;
+      final renamed =
+          vehicle != null &&
+          _vehicleOf[k] != null &&
+          _vehicleOf[k] != vehicle;
+      _vehicleOf[k] = vehicle;
       if (mov == null) {
         _vehicles[k] = PredictedMovement(p, now);
         _lastReading[k] = (m.coordinate, still);
@@ -65,10 +76,10 @@ class VehiclesScene {
       }
       // A new reading, or the same one but now still (arrived at the stop):
       // its advance must stop being predicted.
-      if (_lastReading[k] == (m.coordinate, still)) continue;
+      if (!renamed && _lastReading[k] == (m.coordinate, still)) continue;
       _lastReading[k] = (m.coordinate, still);
       final pathM = path == null ? null : _pathMercator(path);
-      final other = _isOther(k, mov.position, p, pathM);
+      final other = renamed || _isOther(k, mov.position, p, pathM);
       if (other && fuse) {
         // It is not slid or made to jump: the one that was showing fades out
         // where it was, and the new one appears where it is.
@@ -94,6 +105,7 @@ class VehiclesScene {
     }
     _vehicles.removeWhere((k, _) => !views.contains(k));
     _lastReading.removeWhere((k, _) => !views.contains(k));
+    _vehicleOf.removeWhere((k, _) => !views.contains(k));
     _appearedAt.removeWhere((k, _) => !views.contains(k));
   }
 
