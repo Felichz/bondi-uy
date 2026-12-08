@@ -28,7 +28,7 @@ Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usua
 </picture>
 </a>
 
-**Watch the film (63 s):** [light](https://bondiuy.medanolabs.com/film/bondiuy-film-light.mp4) · [dark](https://bondiuy.medanolabs.com/film/bondiuy-film-dark.mp4)
+**Watch the film (63 s):** [light](https://github.com/user-attachments/assets/b827be2a-9894-4b2e-bb2a-20ab77a6b4c9) · [dark](https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f)
 
 The film is a HyperFrames project in [video/](video/SPEC.md). Its footage is the real app, recorded at 60 fps in
 continuous takes (`flutter test video/record_test.dart`, then `bash video/encode.sh`).
