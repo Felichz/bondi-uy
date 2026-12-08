@@ -1,9 +1,5 @@
 # BondiUY
 
-https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f
-
-**Watch the film (63 s):** [light](https://github.com/user-attachments/assets/b827be2a-9894-4b2e-bb2a-20ab77a6b4c9) · [dark](https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f)
-
 [![CI](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml/badge.svg)](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml)
 
 A Flutter app (Android and web) for bus trips across Montevideo, designed "grandma first": it recommends one option,
@@ -14,6 +10,10 @@ live bus, ride, walk, arrive.
 
 Product and vision: [PRODUCT.md](PRODUCT.md) · Visual language: [DESIGN.md](DESIGN.md) ·
 Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usuario.txt)
+
+https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f
+
+**Watch the film (63 s):** [light](https://github.com/user-attachments/assets/b827be2a-9894-4b2e-bb2a-20ab77a6b4c9) · [dark](https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/01-wait-dark.webp">
