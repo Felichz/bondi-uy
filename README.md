@@ -1,5 +1,9 @@
 # BondiUY
 
+https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f
+
+**Watch the film (63 s):** [light](https://github.com/user-attachments/assets/b827be2a-9894-4b2e-bb2a-20ab77a6b4c9) · [dark](https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f)
+
 [![CI](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml/badge.svg)](https://github.com/Felichz/bondi-uy/actions/workflows/ci.yml)
 
 A Flutter app (Android and web) for bus trips across Montevideo, designed "grandma first": it recommends one option,
@@ -20,10 +24,6 @@ Flows: [docs/flujos/flujo-principal](docs/flujos/flujo-principal/1-flujo-de-usua
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/02-trip-dark.webp">
   <img src="docs/readme/02-trip-light.webp" width="100%" alt="BondiUY, three phone screenshots. From the map to your stop. The demo replays trips recorded from the real network, so it needs no GPS and no server. 1, Pick where you’re going. 2, Choose a trip. 3, Ride, and get off at the right stop.">
 </picture>
-
-https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f
-
-**Watch the film (63 s):** [light](https://github.com/user-attachments/assets/b827be2a-9894-4b2e-bb2a-20ab77a6b4c9) · [dark](https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f)
 
 The film is a HyperFrames project in [video/](video/SPEC.md). Its footage is the real app, recorded at 60 fps in
 continuous takes (`flutter test video/record_test.dart`, then `bash video/encode.sh`).
