@@ -1,13 +1,15 @@
 // The product film's footage: the real app in demo mode, recorded at 60 fps
 // as continuous takes (no stills stitched together, so nothing jumps).
-// Not part of `flutter test` (it lives outside test/):
+// Not part of `flutter test` (it lives outside test/). The film itself is
+// Médano Labs' and lives in its KB (ops/clips-medano/bondiuy-film/, NOTAS.md);
+// the takes go to that run's tomas/ folder:
 //
-//   flutter test video/record_test.dart
+//   flutter test video/record_test.dart --dart-define=TOMAS=M:/trabajo/clips/bondiuy-film-2026-12-06/tomas
 //
-// Writes video/assets/take/<take>-<mode>/NNNN.png and
-// video/assets/take/<take>-<mode>.json (the frame of each event, and what a
-// screen reader says on each step, so the film can follow the app).
-// video/encode.sh turns each take into an mp4.
+// --dart-define=IDIOMA=es records the app in Spanish (folders end in -es).
+// Writes <TOMAS>/<take>-<mode>/NNNN.png and <TOMAS>/<take>-<mode>.json (the
+// frame of each event, and what a screen reader says on each step, so the
+// film can follow the app). The KB's encode.sh turns each take into an mp4.
 //
 // Takes (each for the light and the dark edition):
 //   plan    home, the search (Tres Cruces typed, the suggestion picked), the options (they disagree:
@@ -33,7 +35,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../test/ui/harness.dart';
 
-const _out = 'video/assets/take';
+const _out = String.fromEnvironment('TOMAS');
+const _idioma = String.fromEnvironment('IDIOMA', defaultValue: 'en');
+const _language = _idioma == 'es' ? Language.es : Language.en;
+const _sfx = _idioma == 'es' ? '-es' : '';
 const _ratio = 2.0;
 const _fps = 60;
 const _frame = Duration(microseconds: 1000000 ~/ _fps);
@@ -90,7 +95,7 @@ Future<Harness> _mount(WidgetTester tester, bool dark) async {
     tester,
     prefix: 'take',
     demo: true,
-    language: Language.en,
+    language: _language,
     dark: dark,
   );
   await a.wait(const Duration(seconds: 2));
@@ -111,6 +116,11 @@ Future<void> _toOptions(Harness a) async {
 }
 
 void main() {
+  if (_out.isEmpty) {
+    throw StateError(
+      'where do the takes go? --dart-define=TOMAS=<folder> (see the header)',
+    );
+  }
   for (final dark in [false, true]) {
     final mode = dark ? 'dark' : 'light';
     final own = dark ? ThemeMode.dark : ThemeMode.light;
@@ -119,7 +129,7 @@ void main() {
     testWidgets('plan $mode', (tester) async {
       final semantics = tester.ensureSemantics();
       final a = await _mount(tester, dark);
-      final t = _Take(a, '$_out/plan-$mode');
+      final t = _Take(a, '$_out/plan-$mode$_sfx');
       await t.seconds(3.0);
       // The search, as a person does it: open it, type the place letter by
       // letter, wait for the suggestions, pick one.
@@ -173,7 +183,9 @@ void main() {
         }
         await t.one();
         // What a screen reader says (the step's heading), when it changes.
-        final heading = find.bySemanticsLabel(RegExp(r'Step \d of \d'));
+        final heading = find.bySemanticsLabel(
+          RegExp(r'(Step|Paso) \d (of|de) \d'),
+        );
         final now =
             heading.evaluate().isEmpty
                 ? ''
@@ -196,7 +208,7 @@ void main() {
     testWidgets('styles $mode', (tester) async {
       final a = await _mount(tester, dark);
       await _toOptions(a);
-      final t = _Take(a, '$_out/styles-$mode');
+      final t = _Take(a, '$_out/styles-$mode$_sfx');
       final skins = a.container.read(skinProvider.notifier);
       final theme = a.container.read(preferenceThemeProvider.notifier);
       t.mark('style-0-rambla');
@@ -227,7 +239,7 @@ void main() {
     testWidgets('access $mode', (tester) async {
       final a = await _mount(tester, dark);
       await _toOptions(a);
-      final t = _Take(a, '$_out/access-$mode');
+      final t = _Take(a, '$_out/access-$mode$_sfx');
       await t.seconds(0.6);
       t.mark('open');
       await tester.tap(find.byKey(const ValueKey('options-preference')));
@@ -249,7 +261,9 @@ void main() {
       t.mark('close');
       // The close button has scrolled away: the sheet goes down as it does
       // with the button or the back gesture.
-      Navigator.of(tester.element(find.byKey(const ValueKey('settings')))).pop();
+      Navigator.of(
+        tester.element(find.byKey(const ValueKey('settings'))),
+      ).pop();
       await t.seconds(3.0);
       t.mark('end');
       t.save();
