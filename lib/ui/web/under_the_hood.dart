@@ -252,6 +252,10 @@ class _Plane {
   /// In the compact board, where the chassis ends and the board begins.
   final double edgeY;
 
+  /// The language of the chips' descriptions: they are read from [tx] when
+  /// the plane is laid out, so a new language needs a new plane.
+  final Language language = tx.language;
+
   /// The bodies of the chips (the contract included): the live part is painted underneath,
   /// so a track enters a chip through its pins and does not cross over it.
   /// Where the circuit board starts: the UI side (the story and the phone)
@@ -921,6 +925,10 @@ class BoardLoad {
   /// Different texts shown in the chips (each one is measured once).
   static int chipTexts = 0;
 
+  /// The chips' roles in the board drawn last (its fixed layer is a picture,
+  /// so a test cannot find them as text).
+  static List<String> roles = const [];
+
   static void reset() =>
       consoleUpdates = pulses = maxPulses = maxLit = repaints = chipTexts = 0;
 }
@@ -1218,6 +1226,7 @@ mixin _LiveBoard<T extends ConsumerStatefulWidget> on ConsumerState<T>
       final rec = ui.PictureRecorder();
       final c = Canvas(rec)..scale(density);
       _paintFixed(c, p, light ? _Finish.light : _Finish.dark);
+      BoardLoad.roles = [for (final chip in p.chips.values) chip.role];
       final drawing = rec.endRecording();
       _fixed = drawing.toImageSync(
         (p.size.width * density).ceil(),
@@ -1268,7 +1277,9 @@ class _UnderTheHoodState extends ConsumerState<UnderTheHood>
       builder: (context, box) {
         final size = box.biggest;
         final (:phone, :column) = _locate(size, widget.sizePhone);
-        if (_plane?.size != size || _plane?.phone != phone) {
+        if (_plane?.size != size ||
+            _plane?.phone != phone ||
+            _plane?.language != tx.language) {
           _plane = _Plane(size, phone);
         }
         final plane = _plane!;
@@ -1442,7 +1453,9 @@ class _UnderTheHoodPocketState extends ConsumerState<UnderTheHoodPocket>
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth;
-        if (_plane?.size.width != width || !(_plane?.compact ?? false)) {
+        if (_plane?.size.width != width ||
+            !(_plane?.compact ?? false) ||
+            _plane?.language != tx.language) {
           _plane = _Plane.compact(width);
           _card = null;
         }

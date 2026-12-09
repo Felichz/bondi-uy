@@ -217,6 +217,31 @@ void main() {
   });
 
   testWidgets(
+    'the board switches the descriptions of its chips with the language',
+    (tester) async {
+      // Tall enough for the board. Its fixed layer is a picture: the roles it
+      // drew are in BoardLoad.roles.
+      final a = await Harness.mount(
+        tester,
+        prefix: 'board_language',
+        demo: true,
+        frame: true,
+        size: const Size(1920, 1080),
+      );
+      await a.wait(const Duration(seconds: 2));
+      expect(BoardLoad.roles, contains('decide y publica el estado'));
+      await a.tap('web-language-en');
+      await a.wait(const Duration(milliseconds: 800));
+      expect(BoardLoad.roles, contains('decides and publishes the state'));
+      expect(BoardLoad.roles, isNot(contains('decide y publica el estado')));
+      await a.tap('web-language-es');
+      await a.wait(const Duration(milliseconds: 800));
+      expect(BoardLoad.roles, contains('decide y publica el estado'));
+      await a.close();
+    },
+  );
+
+  testWidgets(
     'the page takes a faint cast of the chosen style, not a held one',
     (tester) async {
       final a = await Harness.mount(
