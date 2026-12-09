@@ -25,8 +25,8 @@ https://github.com/user-attachments/assets/9a981c6a-5ed6-486e-8289-226fda93471f
   <img src="docs/readme/02-trip-light.webp" width="100%" alt="BondiUY, three phone screenshots. From the map to your stop. The demo replays trips recorded from the real network, so it needs no GPS and no server. 1, Pick where you’re going. 2, Choose a trip. 3, Ride, and get off at the right stop.">
 </picture>
 
-The film is a HyperFrames project in [video/](video/SPEC.md). Its footage is the real app, recorded at 60 fps in
-continuous takes (`flutter test video/record_test.dart`, then `bash video/encode.sh`).
+The film is made by Médano Labs, the studio behind BondiUY, in its own workspace. Its footage is the real app,
+recorded at 60 fps in continuous takes by [video/record_test.dart](video/record_test.dart).
 
 ## Accessibility
 
