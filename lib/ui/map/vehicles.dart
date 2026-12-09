@@ -44,6 +44,13 @@ class VehiclesScene {
   /// Predicted position (mercator) of the mover [key] ('usuario' or 'bus').
   Offset? position(String key) => _vehicles[key]?.position;
 
+  /// Predicted heading (degrees, 0 = north) of the mover [key], while it
+  /// moves (null if it is still or its course is unknown).
+  double? heading(String key) {
+    final m = _vehicles[key];
+    return m != null && m.moving ? m.heading : null;
+  }
+
   /// Reads the moving marks of [escena] (new readings) at [ahora] (s).
   /// With [fundir], whatever changes shape or leaves fades out.
   void synchronize(MapScene scene, double now, {required bool fuse}) {

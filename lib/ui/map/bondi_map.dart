@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'movement.dart' show metersByUnit;
 import 'package:flutter/scheduler.dart';
 
 import '../../contract/model.dart';
@@ -55,6 +56,18 @@ class MapController extends ChangeNotifier {
     _busInView = v;
     notifyListeners();
   }
+}
+
+/// The camera at every tick of the map's clock (for tests): how it moves
+/// frame by frame, not only where it ends up.
+@visibleForTesting
+class CameraTrail {
+  static bool on = false;
+
+  /// (time s, center in mercator, zoom, following the user).
+  static final ticks = <(double, Offset, double, bool)>[];
+
+  static void reset() => ticks.clear();
 }
 
 class BondiMap extends StatefulWidget {
@@ -320,8 +333,17 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
     final now = _now;
     var follows = _vehicles.advance(now);
     var camera = _camera;
+    if (!_following) {
+      _framingSeen = null;
+      _absorbed = Offset.zero;
+      _absorbedZoom = 0;
+    }
     if (_following) {
-      final target = _target(widget.framing!);
+      final target = _absorbing(widget.framing!, dt);
+      if (_absorbed.distance * camera.scaleWorld > 0.05 ||
+          _absorbedZoom.abs() > 0.001) {
+        follows = true;
+      }
       if (target != null) {
         // Did the target move gradually (the user walking) or jump
         // (the group changed, a panel's height)? If it jumped, let go
@@ -355,16 +377,66 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
         }
       }
     }
+    if (CameraTrail.on) {
+      CameraTrail.ticks.add((now, camera.center, camera.zoom, _following));
+    }
     if (!follows) _clock.stop();
     setState(() => _camera = camera);
+  }
+
+  /// The framing as the logic last published it, and what is still being
+  /// absorbed of its last changes (mercator, zoom).
+  Framing? _framingSeen;
+  Offset _absorbed = Offset.zero;
+  double _absorbedZoom = 0;
+
+  /// [_target], with any change of the framing's own points absorbed over
+  /// ~0.3 s. The logic publishes a new framing with each reading (what is
+  /// left of the walk starts where the reading fell): followed as it came,
+  /// the camera stood still between readings and jumped a few pixels at each
+  /// one, which reads as a low frame rate. The movers' own motion goes
+  /// through untouched: the user's dot does not swim on the screen.
+  Camera? _absorbing(Framing e, double dt) {
+    final now = _target(e);
+    if (now == null) return null;
+    final seen = _framingSeen;
+    _framingSeen = e;
+    if (seen != null && !identical(seen, e) && seen.key == e.key) {
+      final before = _target(seen);
+      if (before != null) {
+        _absorbed += before.center - now.center;
+        _absorbedZoom += before.zoom - now.zoom;
+      }
+    }
+    final decay = math.exp(-dt / 0.3);
+    _absorbed *= decay;
+    _absorbedZoom *= decay;
+    return Camera(now.center + _absorbed, now.zoom + _absorbedZoom);
   }
 
   /// Ideal camera for the framing at this instant, with the moving markers
   /// at their predicted position.
   Camera? _target(Framing e) {
     if (_size.isEmpty) return null;
+    // A fixed point the anchor has just walked past is no longer part of
+    // what is ahead. The logic drops it only at the next reading, while the
+    // dot is predicted ahead of that reading: left in, it held the framing's
+    // edge still until the reading came, and the camera went in pulses.
+    // Only while it moves (waiting at a stop, the stop stays), and never the
+    // last point (the destination, the stop it goes to).
+    final anchorAt = _vehicles.position(e.anchor ?? '');
+    final course = _vehicles.heading(e.anchor ?? '');
+    bool passed(Offset p) {
+      if (anchorAt == null || course == null) return false;
+      final d = p - anchorAt;
+      if (d.distance * metersByUnit > 40) return false;
+      final r = course * math.pi / 180;
+      return d.dx * math.sin(r) - d.dy * math.cos(r) < 0;
+    }
+
     final essential = [
-      for (final p in e.points) mercator(p),
+      for (final (i, p) in e.points.map(mercator).indexed)
+        if (i == e.points.length - 1 || !passed(p)) p,
       for (final k in e.vehicles)
         if (_vehicles.position(k) case final p?) p,
     ];

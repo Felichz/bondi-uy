@@ -80,6 +80,9 @@ class PredictedMovement {
   /// The last reading received.
   Offset get fixed => _fixed;
 
+  /// Predicted to be moving: not still, and with a speed.
+  bool get moving => !_still && _speed > 0;
+
   /// true while the plan has not finished (frames must keep being drawn).
   bool movingTo(double t) => t < _t1;
 

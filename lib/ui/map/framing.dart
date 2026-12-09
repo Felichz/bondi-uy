@@ -205,7 +205,7 @@ Framing? framingOf(AppState s, MapUiStatus ui) {
               bus?.position != null &&
               bus!.minutes <= minutesBusNear;
           return trip(
-            [..._sample(f.progress.routeRemaining ?? t.geometry), t.end],
+            [..._ahead(t.geometry, f.progress.routeRemaining), t.end],
             extras: {if (busNear) Vehicles.bus},
             zoomMin: 15,
             zoomMax: 17.5,
@@ -307,6 +307,22 @@ List<Coordinate> _firstMeters(List<Coordinate> g, double meters) {
     r.add(g[i]);
   }
   return r;
+}
+
+/// The points of a walk still ahead, for the camera: the walk's own
+/// vertices (the same ones at every reading) that [remaining] still has.
+/// [remaining] starts where each reading falls, and a sample of it changes
+/// its points with every reading: framing it moved the whole map a few
+/// pixels each time, in steps the eye reads as a low frame rate. The user's
+/// own position is in the framing anyway, as its anchor.
+List<Coordinate> _ahead(List<Coordinate> walk, List<Coordinate>? remaining) {
+  if (remaining == null) return _sample(walk);
+  final left = remaining.skip(1).toSet();
+  final ahead = [
+    for (final c in _sample(walk))
+      if (left.contains(c)) c,
+  ];
+  return ahead.isEmpty ? [remaining.last] : ahead;
 }
 
 List<Coordinate> _sample(List<Coordinate> g) {
