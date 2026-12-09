@@ -23,6 +23,7 @@ import 'map/obstacles.dart';
 import 'map/scene.dart';
 import 'map/bondi_map.dart';
 import 'options/options_panel.dart';
+import 'perf_probe.dart';
 import 'settings.dart';
 import 'texts/language_preference.dart';
 import 'texts/texts.dart';
@@ -172,6 +173,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final status = ref.watch(appStateProvider);
     final searching = ref.watch(searchOpenProvider);
+    if (perfProbe) {
+      perfLabel =
+          searching != null ? 'search' : status.phase.runtimeType.toString();
+    }
     final uiMap = MapUiStatus(
       optionFocused: ref.watch(optionFocusedProvider),
       showBus: ref.watch(showBusProvider),

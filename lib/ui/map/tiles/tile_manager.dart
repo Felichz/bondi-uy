@@ -39,8 +39,28 @@ class TileManager extends ChangeNotifier {
   final _requestedImages = <String>{};
   bool _discarded = false;
 
-  TileManager(this.source, MapStyle style, {this.useIsolate = true})
-    : _painter = TilePainter(style);
+  /// Tiles whose data is ready, waiting to be drawn into an image.
+  /// Rasterizing one takes the GPU 5–20 ms on a mid-range phone, and a zoom
+  /// change asks for a dozen at once: drawn together they held the frames
+  /// back for 100–200 ms. They go one at a time, [pace] apart, the newest
+  /// first (the one in view); meanwhile the parent tile is shown enlarged.
+  final _queue = <(int, int, int, TileMvt, ui.Offset)>[];
+  Timer? _pump;
+
+  /// Time between two rasterized tiles (zero: all at once, as in tests).
+  final Duration pace;
+
+  /// When each tile was last asked for: one the camera left behind is not
+  /// drawn (it is asked for again if it comes back into view).
+  final _asked = <String, int>{};
+  final _clock = Stopwatch()..start();
+
+  TileManager(
+    this.source,
+    MapStyle style, {
+    this.useIsolate = true,
+    this.pace = Duration.zero,
+  }) : _painter = TilePainter(style);
 
   static String _k(int z, int x, int y) => '$z/$x/$y';
 
@@ -56,6 +76,7 @@ class TileManager extends ChangeNotifier {
       _images[k] = img; // LRU: moved to the end
       return img;
     }
+    _asked[k] = _clock.elapsedMilliseconds;
     if (_requestedImages.add(k)) unawaited(_rasterize(z, x, y));
     return null;
   }
@@ -82,29 +103,58 @@ class TileManager extends ChangeNotifier {
       return;
     }
     final d = z - zs;
-    final factor = 1 << d;
-    final extent =
-        f.mvt.layers.values.isEmpty ? 4096 : f.mvt.layers.values.first.extent;
-    final scale = 256.0 * factor / extent;
-    final res = _painter.resolution;
     final subX = x - (xs << d), subY = y - (ys << d);
+    final shift = ui.Offset(-subX * 256.0, -subY * 256.0);
+    if (pace == Duration.zero) {
+      _draw(z, x, y, f.mvt, shift);
+      notifyListeners();
+      return;
+    }
+    _queue.add((z, x, y, f.mvt, shift));
+    _pump ??= Timer(Duration.zero, _next);
+  }
+
+  /// Draws the newest tile still in view, and waits [pace] for the next.
+  void _next() {
+    _pump = null;
+    if (_discarded) return;
+    final now = _clock.elapsedMilliseconds;
+    var dropped = false;
+    var drawn = false;
+    while (_queue.isNotEmpty && !drawn) {
+      final (z, x, y, mvt, shift) = _queue.removeLast();
+      final k = _k(z, x, y);
+      if (now - (_asked[k] ?? 0) > 500) {
+        _requestedImages.remove(k); // gone from view, or the map is still
+        dropped = true;
+        continue;
+      }
+      _draw(z, x, y, mvt, shift);
+      drawn = true;
+    }
+    // A repaint asks again for what is in view (the map may have been still
+    // while the tile loaded).
+    if (drawn || dropped) notifyListeners();
+    if (_queue.isNotEmpty) _pump = Timer(pace, _next);
+  }
+
+  void _draw(int z, int x, int y, TileMvt mvt, ui.Offset shift) {
+    final k = _k(z, x, y);
+    final extent =
+        mvt.layers.values.isEmpty ? 4096 : mvt.layers.values.first.extent;
+    final scale = 256.0 * (1 << (z - _sourceOf(z, x, y).$1)) / extent;
+    final res = _painter.resolution;
     final rec = ui.PictureRecorder();
     final canvas = ui.Canvas(rec);
-    _painter.paint(
-      canvas,
-      f.mvt,
-      zoom: z,
-      scale: scale,
-      shift: ui.Offset(-subX * 256.0, -subY * 256.0),
-    );
+    _painter.paint(canvas, mvt, zoom: z, scale: scale, shift: shift);
     final img = rec.endRecording().toImageSync(res, res);
     _images[k] = img;
     _requestedImages.remove(k);
+    _asked.remove(k);
     while (_images.length > 96) {
       final old = _images.keys.first;
       _images.remove(old)?.dispose();
     }
-    notifyListeners();
   }
 
   Future<_Source?> _loadSource(int z, int x, int y) {
@@ -180,6 +230,8 @@ class TileManager extends ChangeNotifier {
   @override
   void dispose() {
     _discarded = true;
+    _pump?.cancel();
+    _queue.clear();
     for (final i in _images.values) {
       i.dispose();
     }

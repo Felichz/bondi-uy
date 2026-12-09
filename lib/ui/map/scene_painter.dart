@@ -2,6 +2,7 @@
 // street labels, stops, vector markers and floating balloons.
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -28,6 +29,53 @@ class SceneDrawer {
   List<NetworkStop>? _networkCache;
   List<Offset> _networkMercator = const [];
   final _texts = <String, TextPainter>{};
+
+  /// Device pixels per logical pixel: the street names are made into
+  /// images at the screen's density.
+  double pixelRatio = 1;
+
+  /// Each street name as an image, halo included (LRU). The halo is four
+  /// blurred shadows: redrawn every frame for ~30 names it took ~25 ms of
+  /// GPU per frame on a mid-range phone (Impeller has no raster cache), so
+  /// the map ran at 30 fps. Blurred once per name, the frame costs ~6 ms.
+  final _labelImages = <String, ui.Image>{};
+
+  /// Room around the text for the halo (its offset plus its blur).
+  static const _haloRoom = 3.0;
+
+  /// New label images allowed this frame: each one is rasterized by the
+  /// GPU, and after a zoom dozens of names appear at once.
+  int _labelBudget = 0;
+
+  ui.Image? _labelImage(String key, TextPainter tp) {
+    final hit = _labelImages.remove(key);
+    if (hit != null) return _labelImages[key] = hit;
+    if (_labelBudget <= 0) return null;
+    _labelBudget--;
+    final rec = ui.PictureRecorder();
+    final c =
+        Canvas(rec)
+          ..scale(pixelRatio)
+          ..translate(_haloRoom, _haloRoom);
+    tp.paint(c, Offset.zero);
+    final img = rec.endRecording().toImageSync(
+      ((tp.width + 2 * _haloRoom) * pixelRatio).ceil(),
+      ((tp.height + 2 * _haloRoom) * pixelRatio).ceil(),
+    );
+    _labelImages[key] = img;
+    while (_labelImages.length > 160) {
+      _labelImages.remove(_labelImages.keys.first)?.dispose();
+    }
+    return img;
+  }
+
+  /// Frees the label images (the drawer is replaced when the style changes).
+  void dispose() {
+    for (final i in _labelImages.values) {
+      i.dispose();
+    }
+    _labelImages.clear();
+  }
 
   /// Labels placed in the last frame (diagnostics and tests).
   final List<String> labelsPlaced = [];
@@ -91,6 +139,7 @@ class SceneDrawer {
     Offset toScreen(Coordinate co) => cam.toCanvas(mercator(co), half);
     last = this;
     camera = cam;
+    _labelBudget = 2;
 
     _tiles(c, size, cam, half);
 
@@ -306,14 +355,22 @@ class SceneDrawer {
           ..color = style.networkStop.withValues(alpha: faint ? 0.4 : 1)
           ..style = PaintingStyle.stroke
           ..strokeWidth = r > 4 ? 2 : 1.5;
+    // The view in world units (10 px of margin): the stops outside it are
+    // left out before projecting them (the whole city's network, every frame).
+    final topLeft = cam.fromCanvas(const Offset(-10, -10), half);
+    final bottomRight = cam.fromCanvas(
+      Offset(size.width + 10, size.height + 10),
+      half,
+    );
     for (var i = 0; i < _networkMercator.length; i++) {
-      final a = cam.toCanvas(_networkMercator[i], half);
-      if (a.dx < -10 ||
-          a.dy < -10 ||
-          a.dx > size.width + 10 ||
-          a.dy > size.height + 10) {
+      final w = _networkMercator[i];
+      if (w.dx < topLeft.dx ||
+          w.dy < topLeft.dy ||
+          w.dx > bottomRight.dx ||
+          w.dy > bottomRight.dy) {
         continue;
       }
+      final a = cam.toCanvas(w, half);
       if (!faint) visibleStops.add((scene.networkStops[i].stop.id, a));
       c.drawCircle(a, r, background);
       c.drawCircle(a, r, ring);
@@ -467,47 +524,25 @@ class SceneDrawer {
       if (!isNeighborhood && cam.zoom < (_zoomMin[r.classValue] ?? 18)) {
         continue;
       }
-      final tp = _text(
-        r.text,
-        neighborhood: isNeighborhood,
-        size:
-            isNeighborhood
-                ? 11
-                : (r.classValue == 'primary' || r.classValue == 'trunk'
-                    ? 12.5
-                    : 11.5),
-      );
-      final w = tp.width, h = tp.height;
-      final pts = [for (final p in r.points) cam.toCanvas(p, half)];
+      final ink = _inkOf(r, isNeighborhood);
+      final w = ink.width, h = ink.height;
       Offset? center;
       var angle = 0.0;
       if (isNeighborhood) {
-        center = pts.first;
+        center = cam.toCanvas(r.points.first, half);
       } else {
-        // Longest nearly straight stretch, even if it is made of several
-        // short segments (streets come split at every vertex).
+        // Longest nearly straight stretch whose center falls in the
+        // visible, free area (the stretches are worked out once per street).
         var best = 0.0;
-        var start = 0;
-        for (var i = 1; i < pts.length; i++) {
-          final dir = pts[i] - pts[start];
-          final seg = pts[i] - pts[i - 1];
-          if (seg.distance > 0 && dir.distance > 0) {
-            final detour =
-                (math.atan2(seg.dy, seg.dx) - math.atan2(dir.dy, dir.dx)).abs();
-            final d = math.min(detour, 2 * math.pi - detour);
-            if (d > 0.26 && i - 1 > start) {
-              start = i - 1; // the line breaks: a new stretch starts
-            }
-          }
-          final leg = pts[i] - pts[start];
-          final long = leg.distance;
+        final scale = cam.scaleWorld;
+        for (final (middle, length, direction) in ink.legs) {
+          final long = length * scale;
           if (long < w + 20 || long <= best) continue;
-          // Only stretches whose center falls in the visible, free area.
-          final middle = (pts[i] + pts[start]) / 2;
-          if (!visible.contains(middle)) continue;
+          final m = cam.toCanvas(middle, half);
+          if (!visible.contains(m)) continue;
           best = long;
-          center = middle;
-          angle = math.atan2(leg.dy, leg.dx);
+          center = m;
+          angle = direction;
         }
         // Always readable: never upside down.
         if (angle > math.pi / 2) angle -= math.pi;
@@ -534,12 +569,70 @@ class SceneDrawer {
       placed[r.text] = center;
       labelsPlaced.add(r.text);
       count++;
+      final img = _labelImage(ink.key, ink.text);
+      final room = w + 2 * _haloRoom, tall = h + 2 * _haloRoom;
       c.save();
       c.translate(center.dx, center.dy);
       c.rotate(angle);
-      tp.paint(c, Offset(-w / 2, -h / 2));
+      if (img == null) {
+        // Over this frame's budget: drawn as text (its image comes later).
+        ink.text.paint(c, Offset(-w / 2, -h / 2));
+      } else {
+        c.drawImageRect(
+          img,
+          Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          Rect.fromLTWH(-room / 2, -tall / 2, room, tall),
+          _labelPaint,
+        );
+      }
       c.restore();
     }
+  }
+
+  static final _labelPaint = Paint()..filterQuality = FilterQuality.medium;
+
+  final _inks = Expando<_LabelInk>();
+
+  _LabelInk _inkOf(MapLabel r, bool neighborhood) {
+    final known = _inks[r];
+    if (known != null) return known;
+    final size =
+        neighborhood
+            ? 11.0
+            : (r.classValue == 'primary' || r.classValue == 'trunk'
+                ? 12.5
+                : 11.5);
+    final text = _text(r.text, neighborhood: neighborhood, size: size);
+    // Streets come split at every vertex: the nearly straight stretches
+    // join several segments. A new one starts where the line turns.
+    final pts = r.points;
+    final legs = <(Offset, double, double)>[];
+    if (!neighborhood) {
+      var start = 0;
+      for (var i = 1; i < pts.length; i++) {
+        final dir = pts[i] - pts[start];
+        final seg = pts[i] - pts[i - 1];
+        if (seg.distance > 0 && dir.distance > 0) {
+          final detour =
+              (math.atan2(seg.dy, seg.dx) - math.atan2(dir.dy, dir.dx)).abs();
+          final d = math.min(detour, 2 * math.pi - detour);
+          if (d > 0.26 && i - 1 > start) start = i - 1;
+        }
+        final leg = pts[i] - pts[start];
+        legs.add((
+          (pts[i] + pts[start]) / 2,
+          leg.distance,
+          math.atan2(leg.dy, leg.dx),
+        ));
+      }
+    }
+    return _inks[r] = _LabelInk(
+      text: text,
+      width: text.width,
+      height: text.height,
+      key: '${neighborhood ? 'b' : 'c'}$size|${r.text}',
+      legs: legs,
+    );
   }
 
   // --- strokes ------------------------------------------------------------------
@@ -1448,3 +1541,21 @@ class _PlacedBalloon {
 
 /// Which side of the marker the balloon is on.
 enum _Side { above, below, right, left }
+
+/// A street or neighbourhood name ready to place, worked out once: its text,
+/// its size and, for a street, each nearly straight stretch as (middle,
+/// length, direction) in world units. The camera only scales and moves the
+/// world, so directions and proportions hold at any view.
+class _LabelInk {
+  final TextPainter text;
+  final double width, height;
+  final String key;
+  final List<(Offset, double, double)> legs;
+  const _LabelInk({
+    required this.text,
+    required this.width,
+    required this.height,
+    required this.key,
+    required this.legs,
+  });
+}

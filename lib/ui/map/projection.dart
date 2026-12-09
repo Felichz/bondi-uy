@@ -28,17 +28,22 @@ Coordinate fromMercator(Offset m) {
 class Camera {
   final Offset center;
   final double zoom;
-  const Camera(this.center, this.zoom);
+  Camera(this.center, this.zoom)
+    : scaleWorld = sizeTile * math.pow(2, zoom).toDouble();
 
   factory Camera.at(Coordinate c, double zoom) => Camera(mercator(c), zoom);
 
-  double get scaleWorld => sizeTile * math.pow(2, zoom).toDouble();
+  /// Pixels per unit of the normalized world. Computed once: the map
+  /// projects thousands of points a frame.
+  final double scaleWorld;
 
   Coordinate get coordinate => fromMercator(center);
 
   /// Normalized world -> art pixel on a canvas of [tam] (center in the middle).
-  Offset toCanvas(Offset world, Offset half) =>
-      (world - center) * scaleWorld + half;
+  Offset toCanvas(Offset world, Offset half) => Offset(
+    (world.dx - center.dx) * scaleWorld + half.dx,
+    (world.dy - center.dy) * scaleWorld + half.dy,
+  );
 
   Offset fromCanvas(Offset p, Offset half) => center + (p - half) / scaleWorld;
 

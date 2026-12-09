@@ -137,6 +137,12 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
         widget.source,
         e,
         useIsolate: widget.decodeInIsolate,
+        // On a real device, one new tile every two frames (tests draw them
+        // all at once, with fake time).
+        pace:
+            widget.decodeInIsolate
+                ? const Duration(milliseconds: 20)
+                : Duration.zero,
       )..addListener(_repaint);
 
   void _onObstacles() {
@@ -229,6 +235,7 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
       _managers.clear();
     }
     if (old.style != widget.style || old.source != widget.source) {
+      _painter.dispose();
       _painter = SceneDrawer(_manager(widget.style), widget.style);
     }
     _updateHeartbeat();
@@ -578,6 +585,7 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
     _clock.dispose();
     _anim.dispose();
     _heartbeat.dispose();
+    _painter.dispose();
     for (final g in _managers.values) {
       g
         ..removeListener(_repaint)
@@ -613,6 +621,7 @@ class _BondiMapState extends State<BondiMap> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     _painter.family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+    _painter.pixelRatio = MediaQuery.devicePixelRatioOf(context);
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
