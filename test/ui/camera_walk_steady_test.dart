@@ -6,7 +6,6 @@
 import 'dart:math' as math;
 
 import 'package:bondi_uy/contract/app_state.dart';
-import 'package:bondi_uy/contract/model.dart';
 import 'package:bondi_uy/ui/map/bondi_map.dart';
 import 'package:bondi_uy/ui/texts/texts.dart';
 import 'package:flutter/material.dart';
