@@ -10,8 +10,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contract/app_state.dart';
+import '../contract/edition.dart';
 import '../contract/providers.dart';
 import 'accessibility.dart';
+import 'edition_choice.dart';
 import 'platform/storage.dart';
 import 'texts/language_preference.dart';
 import 'texts/texts.dart';
@@ -235,6 +237,27 @@ class _Settings extends ConsumerWidget {
                   ],
                   section(tx.settingsLanguage),
                   const _Languages(),
+                  if (ref.watch(editionChoosableProvider)) ...[
+                    section(tx.settingsEdition),
+                    _Segments<Edition>(
+                      keyPrefix: 'edition',
+                      values: Edition.values,
+                      chosen: ref.watch(editionProvider) ?? Edition.real,
+                      id: (e) => e.name,
+                      name:
+                          (e) => switch (e) {
+                            Edition.demo => 'Demo',
+                            Edition.real => tx.editionRealShort,
+                          },
+                      onChoose: (e) {
+                        if (e == ref.read(editionProvider)) return;
+                        // The app starts over as the other one: the sheet
+                        // closes first.
+                        Navigator.of(context).maybePop();
+                        chooseEdition(ref, e);
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),

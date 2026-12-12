@@ -25,6 +25,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contract/app_state.dart';
+import '../contract/edition.dart';
 import '../contract/providers.dart';
 import '../contract/traces.dart';
 import 'app_controller.dart';
@@ -57,7 +58,17 @@ const _originSimulated = Coordinate(-34.902448, -56.12828);
 
 const fixtureRecorded = 'test/fixtures/trip_saldanha_plaza_otp_v2.json';
 
-final appModeProvider = Provider<AppMode>((_) => modeFromEnvironment());
+/// The mode in use: the build's, except that the real build becomes the demo
+/// when the person chooses it (contract/edition.dart).
+final appModeProvider = Provider<AppMode>((ref) {
+  final built = modeFromEnvironment();
+  if (built != AppMode.real) return built;
+  return ref.watch(editionProvider) == Edition.demo ? AppMode.demo : built;
+});
+
+/// Whether this build lets the person choose between the demo and the real
+/// app: only the real one.
+bool editionChoosable() => modeFromEnvironment() == AppMode.real;
 
 /// Calls between pieces, demo only (not listening to them costs nothing).
 final tracesLogicProvider = Provider<Traces?>((ref) {
@@ -170,6 +181,7 @@ final overridesLogic = <Override>[
     return traces == null ? actions : TracedActions(actions, traces);
   }),
   tracesProvider.overrideWith((ref) => ref.watch(tracesLogicProvider)),
+  editionChoosableProvider.overrideWithValue(editionChoosable()),
 ];
 
 /// Whether the app is on screen.

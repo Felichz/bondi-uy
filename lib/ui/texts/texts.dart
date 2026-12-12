@@ -292,6 +292,16 @@ abstract class Texts {
   // --- demo -----------------------------------------------------------------
   String get triesOneTrip;
   String get demoExplanation;
+
+  // The demo or the real app (edition_choice.dart).
+  String get editionTitle;
+  String get editionDemo;
+  String get editionDemoDetail;
+  String get editionReal;
+  String get editionRealDetail;
+  String get editionLater;
+  String get settingsEdition;
+  String get editionRealShort;
 }
 
 class SpanishTexts extends Texts {
@@ -913,6 +923,24 @@ class SpanishTexts extends Texts {
   @override
   String get demoExplanation =>
       'Viajes reales en bus por Montevideo, grabados. Vos y los buses se mueven solos.';
+
+  @override
+  String get editionTitle => '¿Cómo querés usar BondiUY?';
+  @override
+  String get editionDemo => 'Probar la demo';
+  @override
+  String get editionDemoDetail =>
+      'Viajes reales en bus por Montevideo, grabados. Funciona desde cualquier lugar, sin GPS.';
+  @override
+  String get editionReal => 'Usar la app en Montevideo';
+  @override
+  String get editionRealDetail => 'Usa tu ubicación y los buses en vivo.';
+  @override
+  String get editionLater => 'Podés cambiarlo cuando quieras en Ajustes.';
+  @override
+  String get settingsEdition => 'Demo o app real';
+  @override
+  String get editionRealShort => 'App real';
 }
 
 class EnglishTexts extends Texts {
@@ -1531,6 +1559,24 @@ class EnglishTexts extends Texts {
   @override
   String get demoExplanation =>
       'Real bus trips across Montevideo, recorded. You and the buses move on their own.';
+
+  @override
+  String get editionTitle => 'How do you want to use BondiUY?';
+  @override
+  String get editionDemo => 'Try the demo';
+  @override
+  String get editionDemoDetail =>
+      'Real bus trips across Montevideo, recorded. Works from anywhere, no GPS needed.';
+  @override
+  String get editionReal => 'Use the app in Montevideo';
+  @override
+  String get editionRealDetail => 'Uses your location and the live buses.';
+  @override
+  String get editionLater => 'You can change it any time in Settings.';
+  @override
+  String get settingsEdition => 'Demo or real app';
+  @override
+  String get editionRealShort => 'Real app';
 }
 
 /// "a", "a y b", "a, b y c".

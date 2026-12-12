@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:bondi_uy/ui/accessibility.dart';
 import 'package:bondi_uy/contract/app_state.dart';
+import 'package:bondi_uy/contract/edition.dart';
 import 'package:bondi_uy/contract/providers.dart';
 import 'package:bondi_uy/contract/traces.dart';
 import 'package:bondi_uy/logic/app_controller.dart';
@@ -199,6 +200,9 @@ class Harness {
     bool? frame,
     // The app's accessibility settings (Settings, Accessibility).
     A11ySettings a11y = A11ySettings.standard,
+    // The real build, before the person chose between the demo and the real
+    // app: the question is on screen and each answer builds its controller.
+    bool choosingEdition = false,
   }) async {
     await loadSources();
     if (withoutAnimations) {
@@ -219,7 +223,8 @@ class Harness {
     final traces = frame == null ? null : AnnotatedTraces();
     final world = SimulatedWorld(
       catalog: catalog,
-      positionInitial: demo ? houseDemo : origin ?? originFixture,
+      positionInitial:
+          demo || choosingEdition ? houseDemo : origin ?? originFixture,
       p: SimulationParams(velocity: velocity, waitMin: 60),
       nowSimulated: DateTime(2026, 9, 28, 18),
       elapsed: () => harness._elapsed,
@@ -227,7 +232,7 @@ class Harness {
     final base = RecordingPlanner.fromFixture(fixture());
     final plan = SimulatedPlanner(wrapPlan?.call(base) ?? base, world);
     final location = SimulatedLocation(world);
-    final controller =
+    AppController make(bool demo) =>
         demo
             ? createControllerDemo(
               world: world,
@@ -250,6 +255,7 @@ class Harness {
               onConfirmStep: world.confirmStep,
               onFinishTrip: world.stop,
             );
+    final controller = make(demo);
     final container = ProviderContainer(
       overrides: [
         appStateProvider.overrideWith((ref) => ref.watch(_controllerProvider)),
@@ -259,7 +265,13 @@ class Harness {
         }),
         tracesProvider.overrideWithValue(traces),
         frameForcedProvider.overrideWithValue(frame),
-        _controllerProvider.overrideWith((ref) => controller),
+        if (choosingEdition) ...[
+          editionChoosableProvider.overrideWithValue(true),
+          _controllerProvider.overrideWith(
+            (ref) => make(ref.watch(editionProvider) == Edition.demo),
+          ),
+        ] else
+          _controllerProvider.overrideWith((ref) => controller),
         sourceTilesProvider.overrideWithValue(MemoryTiles.load()),
         tilesInIsolateProvider.overrideWithValue(false),
         languageProvider.overrideWith(

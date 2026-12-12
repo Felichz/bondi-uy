@@ -10,12 +10,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contract/app_state.dart';
+import '../contract/edition.dart';
 import '../contract/providers.dart';
 import 'accessibility.dart';
 import 'notices.dart';
 import 'platform/storage.dart';
 import 'search/search_screen.dart';
 import 'demo/demo.dart';
+import 'edition_choice.dart';
 import 'ui_status.dart';
 import 'explore/explore_panel.dart';
 import 'map/framing.dart';
@@ -92,7 +94,8 @@ class BondiApp extends ConsumerWidget {
         // logic and its state live outside, in the providers: nothing is lost).
         // A new style or contrast is only redrawn (_Restyle): the screen stays
         // the same, so the map keeps its markers and balloons where they are.
-        home: HomeScreen(key: ValueKey(language)),
+        // A new edition (demo or real app) is a new app: the screen starts over.
+        home: HomeScreen(key: ValueKey((language, ref.watch(editionProvider)))),
         // On the web, on wide screens, inside a phone frame.
         builder: (context, child) {
           final forced = ref.watch(frameForcedProvider);
@@ -157,8 +160,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     // The screen may be rebuilt before this runs (the saved style or language
     // arrives and the app is rearmed): the new one starts it then.
+    // While the person chooses between the demo and the real app nothing
+    // starts (the real app would ask for the location): the choice mounts
+    // a new screen, which starts.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(appActionsProvider).start();
+      if (!mounted) return;
+      if (ref.read(editionChoosableProvider) &&
+          ref.read(editionProvider) == null) {
+        return;
+      }
+      ref.read(appActionsProvider).start();
     });
     // What the recommendation favors, as the person chose it last time.
     readPreference(preferenceKey).then((v) {
@@ -315,6 +326,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             // Dims the app under the ⚙ sheet (not while a style is held).
             const Positioned.fill(child: SettingsScrim()),
             const NoticeListener(),
+            if (editionPending(ref))
+              const Positioned.fill(child: EditionPrompt()),
           ],
         ),
       ),
