@@ -32,7 +32,8 @@ android {
         applicationId = "com.felichz.bondiuy"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // 24 (Android 7.0): Google Play's automatic protection asks for it.
+        minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
