@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidad · BondiUY</title>
+  <meta name="description" content="Qué datos usa BondiUY, para qué y con quién se comparten.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <style>
+    :root { color-scheme: light dark; --bg: #F4F3EF; --text: #16181D; --soft: #555B66; --rule: #DAD8D1; --link: #1F5FBF; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #181B21; --text: #ECEDEF; --soft: #A7ADB8; --rule: #2E333C; --link: #8DB6FF; } }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 22px 72px; }
+    h1 { font-size: 32px; line-height: 1.2; margin: 0 0 6px; }
+    h2 { font-size: 21px; margin: 36px 0 8px; }
+    p, li { margin: 0 0 12px; }
+    ul { padding-left: 22px; }
+    a { color: var(--link); }
+    .soft { color: var(--soft); font-size: 15px; }
+    nav { margin-bottom: 28px; font-size: 15px; }
+    hr { border: 0; border-top: 1px solid var(--rule); margin: 56px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="#es">Español</a> · <a href="#en">English</a></nav>
+
+  <section id="es" lang="es">
+    <h1>Política de privacidad de BondiUY</h1>
+    <p class="soft">Vigente desde el 12 de diciembre de 2026.</p>
+
+    <p>BondiUY es una app para viajar en ómnibus por Montevideo. La hace Médano Labs (<a href="mailto:hola@medanolabs.com">hola@medanolabs.com</a>). No pide cuenta, no muestra publicidad, no usa herramientas de analítica y no vende ni alquila datos de nadie.</p>
+
+    <h2>La demo y la app real</h2>
+    <p>Al abrir la app se elige entre la demo y la app real. <strong>La demo no usa tu ubicación</strong>: reproduce viajes grabados y todo lo que se mueve en el mapa es simulado. La demo de la web funciona igual.</p>
+
+    <h2>Tu ubicación (solo en la app real)</h2>
+    <p>Si eliges la app real, te pide permiso para usar la ubicación del teléfono mientras la app está abierta. La usa en el teléfono para planificar el viaje, mostrarte en el mapa y saber en qué paso del viaje estás. No guarda un historial de tus viajes ni los envía a ningún servidor.</p>
+    <p>Hay una sola excepción: cuando buscas una dirección, la búsqueda lleva tu ubicación para ordenar primero los lugares cercanos (ver abajo). Si no das el permiso, la app usa el centro de Montevideo en su lugar.</p>
+
+    <h2>Lo que la app envía a nuestro servidor</h2>
+    <p>La app real habla con un servidor nuestro, <code>api.bondiuy.medanolabs.com</code>, que funciona en Cloudflare. Le envía:</p>
+    <ul>
+      <li>el número de la parada que consultas y las líneas de ómnibus que estás siguiendo, para traer los ómnibus en vivo;</li>
+      <li>el texto que escribes al buscar una dirección y tu ubicación, para ordenar los resultados.</li>
+    </ul>
+    <p>El servidor no guarda esos datos asociados a ti. Cloudflare guarda registros técnicos de cada pedido (que pueden incluir la dirección IP y la dirección pedida) durante unos días, para detectar errores; después se borran solos.</p>
+
+    <h2>Otros servicios que intervienen</h2>
+    <ul>
+      <li><strong>Intendencia de Montevideo:</strong> nuestro servidor le pide las posiciones de los ómnibus. Ese pedido no lleva ningún dato tuyo.</li>
+      <li><strong>Photon (komoot):</strong> nuestro servidor le reenvía tus búsquedas de direcciones, con la ubicación redondeada a un kilómetro. Las recibe desde nuestro servidor, así que no ve tu dirección IP.</li>
+      <li><strong>OpenFreeMap:</strong> el teléfono descarga de ahí los mapas, directamente. Como en cualquier sitio web, ese servicio ve la dirección IP del teléfono y qué zona del mapa se pide.</li>
+    </ul>
+
+    <h2>Lo que queda en tu teléfono</h2>
+    <p>Tus preferencias (estilo, idioma, opciones de accesibilidad, demo o app real) y una copia de los mapas ya vistos, para no volver a descargarlos. Se guardan solo en el teléfono y se borran al desinstalar la app.</p>
+
+    <h2>Menores</h2>
+    <p>BondiUY no está dirigida a menores de 13 años y no recoge a sabiendas datos de ellos.</p>
+
+    <h2>Tus derechos y contacto</h2>
+    <p>Como no hay cuentas, no tenemos datos tuyos guardados para mostrarte o borrar. Si tienes una pregunta o un pedido sobre tus datos, escríbenos a <a href="mailto:hola@medanolabs.com">hola@medanolabs.com</a>.</p>
+
+    <h2>Cambios</h2>
+    <p>Si la app empieza a usar datos de otra forma, actualizaremos esta página y su fecha antes de publicar esa versión.</p>
+  </section>
+
+  <hr>
+
+  <section id="en" lang="en">
+    <h1>BondiUY privacy policy</h1>
+    <p class="soft">Effective December 12, 2026.</p>
+
+    <p>BondiUY is an app for bus trips across Montevideo, made by Médano Labs (<a href="mailto:hola@medanolabs.com">hola@medanolabs.com</a>). It needs no account, shows no ads, uses no analytics tools, and does not sell or rent anyone's data.</p>
+
+    <h2>The demo and the real app</h2>
+    <p>When the app opens you choose between the demo and the real app. <strong>The demo does not use your location</strong>: it replays recorded trips, and everything that moves on its map is simulated. The web demo works the same way.</p>
+
+    <h2>Your location (real app only)</h2>
+    <p>If you choose the real app, it asks for permission to use the phone's location while the app is open. It uses it on the phone to plan the trip, show you on the map and know which step of the trip you are on. It keeps no history of your trips and sends them to no server.</p>
+    <p>There is one exception: when you search for an address, the search carries your location so nearby places come first (see below). Without the permission, the app uses the centre of Montevideo instead.</p>
+
+    <h2>What the app sends to our server</h2>
+    <p>The real app talks to a server of ours, <code>api.bondiuy.medanolabs.com</code>, which runs on Cloudflare. It sends:</p>
+    <ul>
+      <li>the number of the stop you look up and the bus lines you are following, to get the live buses;</li>
+      <li>the text you type when searching for an address, and your location, to rank the results.</li>
+    </ul>
+    <p>The server keeps none of this tied to you. Cloudflare keeps technical logs of each request (which may include the IP address and the address requested) for a few days, to find errors; they are then deleted automatically.</p>
+
+    <h2>Other services involved</h2>
+    <ul>
+      <li><strong>Intendencia de Montevideo</strong> (the city government): our server asks it for the positions of the buses. That request carries no data of yours.</li>
+      <li><strong>Photon (komoot):</strong> our server forwards your address searches to it, with the location rounded to one kilometre. It receives them from our server, so it does not see your IP address.</li>
+      <li><strong>OpenFreeMap:</strong> the phone downloads the maps from it directly. As with any website, that service sees the phone's IP address and which area of the map is requested.</li>
+    </ul>
+
+    <h2>What stays on your phone</h2>
+    <p>Your preferences (style, language, accessibility options, demo or real app) and a copy of the maps already seen, so they are not downloaded again. They are kept only on the phone and removed when you uninstall the app.</p>
+
+    <h2>Children</h2>
+    <p>BondiUY is not directed at children under 13 and does not knowingly collect their data.</p>
+
+    <h2>Your rights and contact</h2>
+    <p>Since there are no accounts, we hold no data of yours to show you or delete. For any question or request about your data, write to <a href="mailto:hola@medanolabs.com">hola@medanolabs.com</a>.</p>
+
+    <h2>Changes</h2>
+    <p>If the app starts using data in another way, we will update this page and its date before releasing that version.</p>
+  </section>
+</main>
+</body>
+</html>
